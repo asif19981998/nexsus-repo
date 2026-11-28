@@ -3,7 +3,7 @@ using Nexus.Domain.Entities.Setup;
 
 namespace Nexus.Domain.Entities.Identity;
 
-/// <summary>ASP.NET Identity user. Each user holds exactly one role (Admin, Student, Mentor or Trainer).</summary>
+/// <summary>ASP.NET Identity user. Each user holds exactly one role (Admin, Student, Mentor, Trainer, Monitor or Institution).</summary>
 public class User : IdentityUser<long>
 {
     public required string FullName { get; set; }
@@ -14,6 +14,13 @@ public class User : IdentityUser<long>
     /// <summary>Home department of a mentor.</summary>
     public long? DepartmentId { get; set; }
     public Department? Department { get; set; }
+
+    /// <summary>
+    /// Only on Institution accounts: the university or institution this person works for. They verify the academic
+    /// documents of students whose main education line is at this institution.
+    /// </summary>
+    public long? InstitutionId { get; set; }
+    public University? Institution { get; set; }
 
     public bool IsActive { get; set; } = true;
 

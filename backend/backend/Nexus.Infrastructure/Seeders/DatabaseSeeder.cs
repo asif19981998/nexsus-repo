@@ -28,7 +28,8 @@ public sealed partial class DatabaseSeeder(
         await SeedRolesAsync();
         await SeedPermissionsAsync();
         await SeedReferenceDataAsync();
-        await SeedUniversitiesAsync();
+        // The real list is what the Commission creates on the Institutions page; the public universities are demo data.
+        if (config.GetValue("Seed:DemoData", true)) await SeedUniversitiesAsync();
         await SeedSoftSkillReferenceAsync();
         await SeedDocumentTypesAsync();
         if (config.GetValue("Seed:DemoData", true) && !await db.InternshipBatches.AnyAsync())
@@ -37,7 +38,11 @@ public sealed partial class DatabaseSeeder(
             await EnsureAdminAsync();
         await SeedSoftSkillDemoAsync();
         if (config.GetValue("Seed:DemoData", true))
+        {
             await EnsureUserAsync("monitor@nexus.demo", "Prof. Dr. Rafiqul Islam", Roles.Monitor, "Professor, Institute of Business Administration (expert)");
+            await EnsureInstitutionUserAsync("du.registrar@nexus.demo", "Office of the Registrar, DU", "University of Dhaka");
+            await EnsureInstitutionUserAsync("ru.registrar@nexus.demo", "Office of the Registrar, RU", "University of Rajshahi");
+        }
     }
 
     // ---------- roles and permissions ----------
@@ -51,6 +56,7 @@ public sealed partial class DatabaseSeeder(
             [Roles.Mentor] = "Department supervisor: attendance, leave, final report and evaluation of assigned interns.",
             [Roles.Trainer] = "University teacher: Soft Skill sessions, attendance and marks; coordinates a university group when nominated.",
             [Roles.Monitor] = "Academia or industry expert: Soft Skill monitoring visits and reports (cl.14 ঘ).",
+            [Roles.Institution] = "University or institution staff: verifies the academic documents of its own students.",
         };
         foreach (var name in Roles.All)
             if (!await roles.RoleExistsAsync(name))
@@ -127,6 +133,9 @@ public sealed partial class DatabaseSeeder(
         await db.SaveChangesAsync();
     }
 
+    /// <summary>Documents the university issues, so the university verifies them. Existing databases get the flag from the migration.</summary>
+    public static readonly string[] InstitutionReviewedTypes = ["TRANSCRIPT", "STUDENTSHIP", "DEGREE", "STUDENT_ID"];
+
     /// <summary>The document library's starting list. A type is added only when its code is missing; existing rows are left as edited.</summary>
     private async Task SeedDocumentTypesAsync()
     {
@@ -165,6 +174,7 @@ public sealed partial class DatabaseSeeder(
             db.DocumentTypes.Add(new DocumentType
             {
                 Code = t.Code, Name = t.Name, Description = t.Description, Category = t.Category, IsIdentity = t.Identity,
+                ReviewedByInstitution = InstitutionReviewedTypes.Contains(t.Code),
                 Extensions = t.Extensions, MaxBytes = t.Max, SortOrder = i + 1,
             });
             added++;
@@ -233,6 +243,24 @@ public sealed partial class DatabaseSeeder(
         if (!result.Succeeded) throw new InvalidOperationException($"Seeding {email} failed: {string.Join(" ", result.Errors.Select(e => e.Description))}");
         await users.AddToRoleAsync(user, role);
         return user;
+    }
+
+    /// <summary>A demo Institution account. Pending university documents of that university's students move to it.</summary>
+    private async Task EnsureInstitutionUserAsync(string email, string name, string university)
+    {
+        var institution = await db.Universities.FirstOrDefaultAsync(u => u.Name == university);
+        if (institution is null || await users.FindByEmailAsync(email) is not null) return;
+        var user = await EnsureUserAsync(email, name, Roles.Institution, "Document verification");
+        user.InstitutionId = institution.Id;
+        await users.UpdateAsync(user);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE d SET d.ReviewerInstitutionId = {institution.Id}
+            FROM UserDocuments d
+            JOIN DocumentTypes t ON t.Id = d.DocumentTypeId
+            JOIN Educations e ON e.UserId = d.UserId AND e.IsMain = 1
+            WHERE d.IsCurrent = 1 AND d.Status = {(int)DocumentStatus.Submitted} AND d.ReviewerInstitutionId IS NULL
+              AND t.ReviewedByInstitution = 1 AND e.UniversityId = {institution.Id}
+            """);
     }
 
     private async Task<User> EnsureAdminAsync()

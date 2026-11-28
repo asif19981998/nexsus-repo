@@ -3,6 +3,7 @@ using Nexus.Application.Common;
 using Nexus.Application.Security;
 using Nexus.Application.Services.Common;
 using Nexus.Application.Services.Documents;
+using Nexus.Application.Services.Institutions;
 using Nexus.Application.Services.Internships;
 using Nexus.Application.Services.Programmes;
 using Nexus.Application.Services.SoftSkills;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IRequirementService, RequirementService>();
+        services.AddScoped<IInstitutionService, InstitutionService>();
 
         services.AddScoped<ApplicationWorkflow>();
         services.AddScoped<ISetupService, SetupService>();

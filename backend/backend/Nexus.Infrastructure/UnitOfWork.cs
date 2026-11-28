@@ -61,4 +61,12 @@ public class UnitOfWork(
     public ISoftSkillHonorariumRepository SoftSkillHonoraria => softSkillHonoraria;
 
     public Task<int> SaveChangesAsync(CancellationToken ct = default) => ctx.SaveChangesAsync(ct);
+
+    public async Task<IUnitOfWorkTransaction> BeginTransactionAsync() => new Transaction(await ctx.Database.BeginTransactionAsync());
+
+    private sealed class Transaction(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction inner) : IUnitOfWorkTransaction
+    {
+        public Task CommitAsync() => inner.CommitAsync();
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
+    }
 }

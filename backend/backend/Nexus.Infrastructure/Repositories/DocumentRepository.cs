@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Nexus.Application.Data;
 using Nexus.Application.Rules;
+using Nexus.Application.Security;
 using Nexus.Domain.Entities.Documents;
 using Nexus.Domain.Enums;
 
@@ -11,6 +12,7 @@ public class DocumentRepository(NexusDbContext ctx) : BaseRepository<UserDocumen
     public Task<List<UserDocument>> ListCurrentForUserAsync(long userId) =>
         Set.AsNoTracking()
             .Include(d => d.DocumentType)
+            .Include(d => d.ReviewerInstitution)
             .Where(d => d.UserId == userId && d.IsCurrent)
             .OrderBy(d => d.DocumentType.Category).ThenBy(d => d.DocumentType.SortOrder)
             .ToListAsync();
@@ -45,4 +47,54 @@ public class DocumentRepository(NexusDbContext ctx) : BaseRepository<UserDocumen
             .ToListAsync();
 
     public async Task AttachAsync(ApplicationDocument attachment) => await Ctx.ApplicationDocuments.AddAsync(attachment);
+
+    // ---------- institution review ----------
+
+    /// <summary>Institutions that can review now: active, with an active account holding the review permission.</summary>
+    private IQueryable<long> ReviewingInstitutionIds() =>
+        from u in Ctx.Users
+        join ur in Ctx.UserRoles on u.Id equals ur.UserId
+        join rp in Ctx.RolePermissions on ur.RoleId equals rp.RoleId
+        where u.IsActive && u.InstitutionId != null && rp.Permission.Code == Permissions.InstitutionDocumentsReview
+              && Ctx.Universities.Any(x => x.Id == u.InstitutionId && x.IsActive)
+        select u.InstitutionId!.Value;
+
+    public Task<long?> InstitutionReviewerForAsync(long userId)
+    {
+        var reviewing = ReviewingInstitutionIds();
+        return Ctx.Educations
+            .Where(e => e.UserId == userId && e.IsMain && e.UniversityId != null && reviewing.Contains(e.UniversityId!.Value))
+            .Select(e => e.UniversityId)
+            .FirstOrDefaultAsync();
+    }
+
+    public Task<int> RerouteWaitingAsync(long? institutionId = null, long? userId = null)
+    {
+        var reviewing = ReviewingInstitutionIds();
+        var q = Set.Where(d => d.IsCurrent && d.Status == DocumentStatus.Submitted && d.DocumentType.ReviewedByInstitution);
+        if (userId is { } uid) q = q.Where(d => d.UserId == uid);
+        if (institutionId is { } iid)
+            q = q.Where(d => d.ReviewerInstitutionId == iid || Ctx.Educations.Any(e => e.UserId == d.UserId && e.IsMain && e.UniversityId == iid));
+        return q.ExecuteUpdateAsync(set => set.SetProperty(d => d.ReviewerInstitutionId, d =>
+            Ctx.Educations
+                .Where(e => e.UserId == d.UserId && e.IsMain && e.UniversityId != null && reviewing.Contains(e.UniversityId!.Value))
+                .Select(e => e.UniversityId)
+                .FirstOrDefault()));
+    }
+
+    public Task<Dictionary<long, int>> CountWaitingByInstitutionAsync() =>
+        Set.Where(d => d.IsCurrent && d.Status == DocumentStatus.Submitted && d.ReviewerInstitutionId != null)
+            .GroupBy(d => d.ReviewerInstitutionId!.Value)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count);
+
+    public Task<List<UserDocument>> ListForInstitutionAsync(long institutionId, DocumentStatus? status) =>
+        Set.AsNoTracking()
+            .Include(d => d.DocumentType)
+            .Include(d => d.User).ThenInclude(u => u.Educations)
+            .Where(d => d.ReviewerInstitutionId == institutionId && d.IsCurrent && (status == null || d.Status == status))
+            .OrderBy(d => d.Status == DocumentStatus.Submitted ? 0 : 1)
+            .ThenByDescending(d => d.Status == DocumentStatus.Submitted ? d.CreatedAt : d.ReviewedAt)
+            .Take(500)
+            .ToListAsync();
 }

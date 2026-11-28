@@ -1,6 +1,19 @@
 // Permission codes checked by the UGC Internship screens. They mirror
 // backend/Nexus.Application/Security/Permissions.cs; the backend enforces them, the UI only hides what a role cannot do.
-import { Award, CalendarCheck, ClipboardList, Eye, Gauge, LayoutGrid, Presentation, Sparkles, Users, UserRound } from "lucide-react";
+import {
+  Award,
+  Building2,
+  CalendarCheck,
+  ClipboardList,
+  Eye,
+  FileCheck2,
+  Gauge,
+  LayoutGrid,
+  Presentation,
+  Sparkles,
+  Users,
+  UserRound,
+} from "lucide-react";
 import { SP, SS_MANAGE_PERMS } from "@/lib/softskillPermissions";
 
 export const P = {
@@ -34,6 +47,9 @@ export const P = {
 
   usersView: "users.view",
   usersManage: "users.manage",
+
+  institutionsManage: "institutions.manage",
+  institutionReview: "institution.documents.review",
 };
 
 /** Admin-side tabs and who sees them. */
@@ -69,6 +85,8 @@ export const NAV_SECTIONS = [
         icon: Presentation,
         perm: SP.trainerApply,
       },
+      // Institution accounts: their students' university documents.
+      { href: "/verification", label: "Document verification", icon: FileCheck2, perm: P.institutionReview },
     ],
   },
   {
@@ -76,6 +94,7 @@ export const NAV_SECTIONS = [
     title: "Administration",
     items: [
       { href: "/internship/users", label: "Users", icon: Users, perm: P.usersView },
+      { href: "/institutions", label: "Institutions", icon: Building2, perm: P.institutionsManage },
       {
         href: "/internship/manage",
         label: "UGC Internship",
@@ -141,6 +160,8 @@ export function headerFor(pathname) {
   if (under(pathname, "/account")) return "My profile";
   if (under(pathname, "/dashboard")) return "Dashboard";
   if (under(pathname, "/programmes")) return "Programmes";
+  if (under(pathname, "/institutions")) return "Institutions";
+  if (under(pathname, "/verification")) return "Document verification";
   if (under(pathname, "/softskill")) return "UGC Soft Skill Training";
   return "UGC Internship";
 }
@@ -159,5 +180,10 @@ export const DAY_TONE = {
 export const LEAVE_TONE = { Pending: "amber", Approved: "green", Rejected: "red" };
 
 /** Display names for roles. The role keys ("Student", …) stay as they are in the database and permission checks. */
-export const ROLE_LABEL = { Student: "Student / Intern", Trainer: "Trainer (university teacher)", Monitor: "Monitor (expert)" };
+export const ROLE_LABEL = {
+  Student: "Student / Intern",
+  Trainer: "Trainer (university teacher)",
+  Monitor: "Monitor (expert)",
+  Institution: "Institution (document verifier)",
+};
 export const roleLabel = (role) => ROLE_LABEL[role] || role;

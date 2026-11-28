@@ -71,6 +71,8 @@ public sealed class RequirementService(IUnitOfWork uow, ICurrentUserService me, 
                 // Prefer a verified document, then any that is not rejected.
                 var docs = lines.Select(r => c.ByType.GetValueOrDefault(r.DocumentTypeId)).OfType<UserDocument>().Where(d => d.Status != DocumentStatus.Rejected).ToList();
                 var doc = docs.FirstOrDefault(d => d.Status == DocumentStatus.Verified) ?? docs.FirstOrDefault();
+                // A university-issued document counts only once it is verified; any other counts once uploaded.
+                var met = docs.Any(d => d.Status == DocumentStatus.Verified || !d.DocumentType.ReviewedByInstitution);
                 var first = lines[0];
                 return new ChecklistRowDto(
                     g.Key,
@@ -78,11 +80,17 @@ public sealed class RequirementService(IUnitOfWork uow, ICurrentUserService me, 
                     lines.Any(r => r.IsRequired),
                     first.Condition.ToString(),
                     lines.Select(r => r.Note).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)),
-                    doc is not null,
+                    met,
                     doc is null ? null : DocumentService.ToDto(doc));
             })
             .ToList();
-        var missing = rows.Where(r => r.Required && !r.Met).Select(r => string.Join(" or ", r.Types.Select(t => t.Name))).ToList();
+        var missing = rows.Where(r => r.Required && !r.Met).Select(r =>
+        {
+            var names = string.Join(" or ", r.Types.Select(t => t.Name));
+            return r.Document is { Status: nameof(DocumentStatus.Submitted) } waiting
+                ? $"{names} (waiting for verification by {waiting.ReviewerInstitution ?? "the Commission"})"
+                : names;
+        }).ToList();
         return new ModuleChecklistDto(module, Modules.NameOf(module), missing.Count == 0, rows, missing);
     }
 }

@@ -13,6 +13,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  SearchSelect,
   Select,
   Tab,
   TabList,
@@ -26,7 +27,7 @@ import { formatDate } from "@/lib/formatters";
 import { UserDocumentsModal } from "./_components/UserDocumentsModal";
 import { ReviewQueue } from "./_components/ReviewQueue";
 
-const ROLE_TONE = { Admin: "violet", Mentor: "blue", Student: "teal", Trainer: "cyan", Monitor: "amber" };
+const ROLE_TONE = { Admin: "violet", Mentor: "blue", Student: "teal", Trainer: "cyan", Monitor: "amber", Institution: "green" };
 
 const EMPTY = {
   fullName: "",
@@ -36,6 +37,7 @@ const EMPTY = {
   role: "Student",
   designation: "",
   departmentId: "",
+  institutionId: "",
   university: "",
   programme: "",
   level: "Undergraduate",
@@ -53,6 +55,7 @@ function toForm(u) {
     role: u.role,
     designation: u.designation || "",
     departmentId: u.departmentId ? String(u.departmentId) : "",
+    institutionId: u.institutionId ? String(u.institutionId) : "",
     university: u.student?.university || "",
     programme: u.student?.programme || "",
     level: u.student?.level || "Undergraduate",
@@ -62,15 +65,16 @@ function toForm(u) {
   };
 }
 
-function toBody(f, creating) {
+function toBody(f, creating, role) {
   const body = {
     fullName: f.fullName,
     email: f.email,
     phone: f.phone,
     designation: f.designation,
-    departmentId: f.role === "Mentor" && f.departmentId ? Number(f.departmentId) : null,
+    departmentId: role === "Mentor" && f.departmentId ? Number(f.departmentId) : null,
+    institutionId: role === "Institution" && f.institutionId ? Number(f.institutionId) : null,
     student:
-      f.role === "Student"
+      role === "Student"
         ? {
             university: f.university,
             programme: f.programme,
@@ -97,6 +101,7 @@ export default function UsersPage() {
   const list = useApiQuery(can(P.usersView) ? `/users${qs({ role, search: search.trim() })}` : null);
   const queue = useApiQuery(can(P.usersView) ? "/users?toReview=true" : null);
   const roles = useApiQuery(can(P.usersView) ? "/users/roles" : null);
+  const institutions = useApiQuery(can(P.usersManage) ? "/universities" : null);
   const { run, busy } = useAction();
   const [modal, setModal] = useState(null); // { mode: "create" | "edit" | "password", user }
   const [docsFor, setDocsFor] = useState(null); // user whose documents are open
@@ -134,8 +139,8 @@ export default function UsersPage() {
   const save = async () => {
     setError("");
     try {
-      if (modal.mode === "create") await run(() => api.post("/users", toBody(form, true)), "User created", { silentError: true });
-      else await run(() => api.put(`/users/${modal.user.id}`, toBody(form, false)), "User updated", { silentError: true });
+      if (modal.mode === "create") await run(() => api.post("/users", toBody(form, true, form.role)), "User created", { silentError: true });
+      else await run(() => api.put(`/users/${modal.user.id}`, toBody(form, false, modal.user.role)), "User updated", { silentError: true });
       setModal(null);
       list.reload();
     } catch (e) {
@@ -242,7 +247,8 @@ export default function UsersPage() {
                 {
                   key: "detail",
                   label: "University / office",
-                  render: (u) => [u.designation, u.department, u.university].filter(Boolean).join(" · ") || <span className="text-secondary">—</span>,
+                  render: (u) =>
+                    [u.designation, u.department, u.institution || u.university].filter(Boolean).join(" · ") || <span className="text-secondary">—</span>,
                 },
                 {
                   key: "documents",
@@ -338,6 +344,15 @@ export default function UsersPage() {
             ) : null}
             {effectiveRole !== "Student" ? (
               <Input label="Designation" value={form.designation} onChange={set("designation")} placeholder="e.g. Deputy Director" />
+            ) : null}
+            {effectiveRole === "Institution" ? (
+              <SearchSelect
+                label="Institution"
+                value={form.institutionId}
+                onChange={(v) => setForm({ ...form, institutionId: v })}
+                options={(institutions.data || []).map((u) => ({ value: String(u.id), label: u.name, sub: u.shortName, search: u.nameBn || "" }))}
+                placeholder={institutions.data ? "Search institution…" : "Loading…"}
+              />
             ) : null}
             {effectiveRole === "Mentor" ? (
               <Select

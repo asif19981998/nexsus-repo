@@ -30,6 +30,9 @@ public class UserDocumentConfiguration : IEntityTypeConfiguration<UserDocument>
         b.Property(d => d.ReviewedByName).HasMaxLength(150);
         b.HasOne(d => d.User).WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(d => d.DocumentType).WithMany().HasForeignKey(d => d.DocumentTypeId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(d => d.ReviewerInstitution).WithMany().HasForeignKey(d => d.ReviewerInstitutionId).OnDelete(DeleteBehavior.Restrict);
+        // An institution's review queue.
+        b.HasIndex(d => new { d.ReviewerInstitutionId, d.Status, d.IsCurrent });
         // One current version per person and type.
         b.HasIndex(d => new { d.UserId, d.DocumentTypeId }).IsUnique().HasFilter("[IsCurrent] = 1");
     }

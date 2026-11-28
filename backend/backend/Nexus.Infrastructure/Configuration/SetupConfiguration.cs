@@ -94,6 +94,10 @@ public class UniversityConfiguration : IEntityTypeConfiguration<University>
         b.HasIndex(u => u.Name).IsUnique();
         b.Property(u => u.NameBn).HasMaxLength(University.MaxNameLength);
         b.Property(u => u.ShortName).HasMaxLength(University.MaxShortNameLength);
+        b.Property(u => u.Address).HasMaxLength(University.MaxContactLength);
+        b.Property(u => u.ContactEmail).HasMaxLength(256);
+        b.Property(u => u.ContactPhone).HasMaxLength(30);
+        b.Property(u => u.Website).HasMaxLength(University.MaxContactLength);
     }
 }
 

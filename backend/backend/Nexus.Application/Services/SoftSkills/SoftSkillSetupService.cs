@@ -49,7 +49,7 @@ public sealed class SoftSkillSetupService(IUnitOfWork uow, IClock clock) : ISoft
     }
 
     public async Task<List<UniversityDto>> ListUniversitiesAsync() =>
-        (await uow.Universities.ListAsync(activeOnly: true)).Select(SoftSkillMapper.University).ToList();
+        (await uow.Universities.ListAsync(activeOnly: true, registeredOnly: true)).Select(SoftSkillMapper.University).ToList();
 }
 
 /// <summary>Status changes on a Soft Skill application always go through here so the history row is never forgotten.</summary>

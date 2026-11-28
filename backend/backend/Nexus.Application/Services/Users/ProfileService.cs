@@ -59,6 +59,8 @@ public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClo
         await uow.Educations.AddAsync(e);
         await audit.LogAsync("education.add", "Education", null, Describe(e));
         await uow.SaveChangesAsync();
+        // The main line decides which institution reviews the university documents still waiting.
+        await uow.Documents.RerouteWaitingAsync(userId: userId);
         return await BuildAsync(userId);
     }
 
@@ -72,6 +74,8 @@ public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClo
             throw new BadRequestException("The main line must be a bachelor's degree or higher. Make another line the main one first.");
         await audit.LogAsync("education.update", "Education", e.Id, Describe(e));
         await uow.SaveChangesAsync();
+        // The main line decides which institution reviews the university documents still waiting.
+        await uow.Documents.RerouteWaitingAsync(userId: userId);
         return await BuildAsync(userId);
     }
 
@@ -83,6 +87,8 @@ public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClo
         uow.Educations.Remove(e);
         await audit.LogAsync("education.delete", "Education", e.Id, Describe(e));
         await uow.SaveChangesAsync();
+        // The main line decides which institution reviews the university documents still waiting.
+        await uow.Documents.RerouteWaitingAsync(userId: userId);
         return await BuildAsync(userId);
     }
 
@@ -97,6 +103,8 @@ public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClo
         e.IsMain = true;
         await audit.LogAsync("education.main", "Education", e.Id, Describe(e));
         await uow.SaveChangesAsync();
+        // The main line decides which institution reviews the university documents still waiting.
+        await uow.Documents.RerouteWaitingAsync(userId: userId);
         return await BuildAsync(userId);
     }
 
@@ -136,7 +144,8 @@ public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClo
 
         if (r.UniversityId is not { } universityId) throw new BadRequestException("Choose your university.");
         var university = await uow.Universities.GetByIdAsync(universityId);
-        if (university is null || !university.IsActive) throw new BadRequestException("Choose your university from the list.");
+        if (university is null || (profile.UniversityId != universityId && !await uow.Universities.IsRegisteredAsync(universityId)))
+            throw new BadRequestException("Choose your university from the list.");
         if (profile.UniversityId != universityId && profile.UniversityId is not null && await IsTrainerLockedAsync(userId))
             throw new ConflictException("Your trainer registration names your university, so it cannot change now. Contact the administrator.");
 
@@ -171,7 +180,9 @@ public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClo
         if (r.UniversityId is { } uid && Education.IsTertiary(level))
         {
             var university = await uow.Universities.GetByIdAsync(uid);
-            if (university is null || !university.IsActive) throw new BadRequestException("Choose a university from the list.");
+            // Only institutions created on the Institutions page; a line that already names another one may keep it.
+            if (university is null || (e.UniversityId != uid && !await uow.Universities.IsRegisteredAsync(uid)))
+                throw new BadRequestException("Choose a university from the list.");
             universityId = university.Id;
             institution = university.Name;
         }

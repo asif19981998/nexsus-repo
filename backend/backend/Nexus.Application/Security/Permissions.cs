@@ -13,7 +13,10 @@ public static class Roles
     /// <summary>An academia or industry expert the Commission engages to monitor Soft Skill training (cl.14 ঘ). Made by an administrator.</summary>
     public const string Monitor = "Monitor";
 
-    public static readonly string[] All = [Admin, Student, Mentor, Trainer, Monitor];
+    /// <summary>A university or institution's staff: verifies the academic documents of its own students. Made by an administrator.</summary>
+    public const string Institution = "Institution";
+
+    public static readonly string[] All = [Admin, Student, Mentor, Trainer, Monitor, Institution];
 
     /// <summary>Roles a person can choose on the public sign-up form.</summary>
     public static readonly string[] SelfSignUp = [Student, Trainer];
@@ -58,6 +61,13 @@ public static class Permissions
     // ---- user management ----
     public const string UsersView = "users.view";
     public const string UsersManage = "users.manage";
+
+    // ---- institutions ----
+    /// <summary>Register institutions (universities) and their accounts.</summary>
+    public const string InstitutionsManage = "institutions.manage";
+
+    /// <summary>Verify or reject the academic documents of the caller's own institution's students.</summary>
+    public const string InstitutionDocumentsReview = "institution.documents.review";
 
     /// <summary>UGC Soft Skill Training. Codes start with "softskill.".</summary>
     public static class SoftSkill
@@ -170,6 +180,9 @@ public static class Permissions
 
         new(UsersView, "View users", "Administration"),
         new(UsersManage, "Create and edit users", "Administration"),
+        new(InstitutionsManage, "Register institutions and their accounts", "Administration"),
+
+        new(InstitutionDocumentsReview, "Verify the academic documents of my institution's students", "Institution"),
     ];
 
     private static readonly string[] InternshipStudentCodes = [ProgrammeView, ApplicationApply, SelfView, SelfAttendance, SelfBill, SelfReport];
@@ -183,11 +196,12 @@ public static class Permissions
     {
         [Roles.Admin] = All.Select(p => p.Code)
             .Except(InternshipStudentCodes).Except(SoftSkill.StudentCodes).Except(SoftSkill.TrainerCodes).Except(SoftSkill.MonitorCodes)
-            .Where(c => c != InternViewAssigned)
+            .Where(c => c != InternViewAssigned && c != InstitutionDocumentsReview)
             .ToArray(),
         [Roles.Student] = [.. InternshipStudentCodes, .. SoftSkill.StudentCodes],
         [Roles.Mentor] = MentorCodes,
         [Roles.Trainer] = SoftSkill.TrainerCodes,
         [Roles.Monitor] = SoftSkill.MonitorCodes,
+        [Roles.Institution] = [InstitutionDocumentsReview],
     };
 }

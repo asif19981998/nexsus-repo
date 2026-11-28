@@ -203,6 +203,7 @@ function DocumentRow({ type, doc, busy, neededBy, onUpload, onView, onDelete }) 
         <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           {type.name}
           {type.isIdentity ? <Badge tone="blue">Proves identity</Badge> : null}
+          {type.reviewedByInstitution ? <Badge tone="violet">Verified by your university</Badge> : null}
           {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
         </p>
         <p className="truncate text-xs text-secondary">
@@ -211,6 +212,16 @@ function DocumentRow({ type, doc, busy, neededBy, onUpload, onView, onDelete }) 
             : type.description || `${formats(type.extensions)}, up to ${fileSizeLabel(type.maxBytes)}`}
         </p>
         {doc?.status === "Rejected" && doc.reviewNote ? <p className="text-xs text-danger">Reviewer: {doc.reviewNote}</p> : null}
+        {doc?.reviewedByInstitution && doc.status === "Submitted" ? (
+          <p className="text-xs text-secondary">
+            {doc.reviewerInstitution
+              ? `Waiting for ${doc.reviewerInstitution} to verify it. Programmes accept it once verified.`
+              : "Your university has no verifier on Nexus yet, so the Commission verifies it. Programmes accept it once verified."}
+          </p>
+        ) : null}
+        {doc?.reviewedByInstitution && doc.status === "Verified" && doc.reviewerInstitution ? (
+          <p className="text-xs text-secondary">Verified by {doc.reviewerInstitution}</p>
+        ) : null}
         {neededBy?.length ? (
           <ul className="mt-1 space-y-1">
             {neededBy.map((n) => (

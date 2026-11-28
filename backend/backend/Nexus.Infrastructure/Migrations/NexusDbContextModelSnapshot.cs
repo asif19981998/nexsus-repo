@@ -356,6 +356,9 @@ namespace Nexus.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<bool>("ReviewedByInstitution")
+                        .HasColumnType("bit");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
@@ -473,6 +476,9 @@ namespace Nexus.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<long?>("ReviewerInstitutionId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint");
 
@@ -500,6 +506,8 @@ namespace Nexus.Infrastructure.Migrations
                     b.HasIndex("UserId", "DocumentTypeId")
                         .IsUnique()
                         .HasFilter("[IsCurrent] = 1");
+
+                    b.HasIndex("ReviewerInstitutionId", "Status", "IsCurrent");
 
                     b.ToTable("UserDocuments", (string)null);
                 });
@@ -773,6 +781,9 @@ namespace Nexus.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<long?>("InstitutionId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -818,6 +829,8 @@ namespace Nexus.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DepartmentId");
+
+                    b.HasIndex("InstitutionId");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -1685,6 +1698,18 @@ namespace Nexus.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1718,6 +1743,10 @@ namespace Nexus.Infrastructure.Migrations
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
 
@@ -2795,6 +2824,11 @@ namespace Nexus.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Nexus.Domain.Entities.Setup.University", "ReviewerInstitution")
+                        .WithMany()
+                        .HasForeignKey("ReviewerInstitutionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Nexus.Domain.Entities.Identity.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -2802,6 +2836,8 @@ namespace Nexus.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("DocumentType");
+
+                    b.Navigation("ReviewerInstitution");
 
                     b.Navigation("User");
                 });
@@ -2879,7 +2915,14 @@ namespace Nexus.Infrastructure.Migrations
                         .HasForeignKey("DepartmentId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Nexus.Domain.Entities.Setup.University", "Institution")
+                        .WithMany()
+                        .HasForeignKey("InstitutionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Department");
+
+                    b.Navigation("Institution");
                 });
 
             modelBuilder.Entity("Nexus.Domain.Entities.Internships.AllowanceBill", b =>

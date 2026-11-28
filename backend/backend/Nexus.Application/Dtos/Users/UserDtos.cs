@@ -36,11 +36,13 @@ public sealed record StudentProfileDto(
 public sealed record UserListItemDto(
     long Id, string FullName, string Email, string? Phone, string? Role, bool IsActive,
     string? Designation, long? DepartmentId, string? Department, string? University, DateTime CreatedAt,
-    int Documents = 0, int DocumentsToReview = 0, bool? IdentityVerified = null, DateTime? WaitingSince = null);
+    int Documents = 0, int DocumentsToReview = 0, bool? IdentityVerified = null, DateTime? WaitingSince = null,
+    long? InstitutionId = null, string? Institution = null);
 
 public sealed record UserDetailDto(
     long Id, string FullName, string Email, string? Phone, string? Role, bool IsActive,
-    string? Designation, long? DepartmentId, string? Department, StudentProfileDto? Student, DateTime CreatedAt);
+    string? Designation, long? DepartmentId, string? Department, StudentProfileDto? Student, DateTime CreatedAt,
+    long? InstitutionId = null, string? Institution = null);
 
 public sealed record RoleDto(long Id, string Name, string? Description);
 
@@ -69,6 +71,9 @@ public sealed class CreateUserRequest
     public string? Role { get; set; }
     public string? Designation { get; set; }
     public long? DepartmentId { get; set; }
+
+    /// <summary>Institution accounts only: the institution the person works for.</summary>
+    public long? InstitutionId { get; set; }
     public StudentProfileRequest? Student { get; set; }
 }
 
@@ -79,6 +84,9 @@ public sealed class UpdateUserRequest
     public string? Phone { get; set; }
     public string? Designation { get; set; }
     public long? DepartmentId { get; set; }
+
+    /// <summary>Institution accounts only: the institution the person works for.</summary>
+    public long? InstitutionId { get; set; }
     public StudentProfileRequest? Student { get; set; }
 }
 

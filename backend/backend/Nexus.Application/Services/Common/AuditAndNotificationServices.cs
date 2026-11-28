@@ -19,6 +19,12 @@ public static class Links
     public const string Manage = "/internship/manage";
     public const string MyDocuments = "/account/documents";
 
+    /// <summary>An institution account's queue of its students' documents.</summary>
+    public const string Verification = "/verification";
+
+    /// <summary>The Commission's institutions list.</summary>
+    public const string Institutions = "/institutions";
+
     public const string SoftSkillStudent = "/softskill/programme";
     public const string SoftSkillManage = "/softskill/manage";
     public const string SoftSkillTrainer = "/softskill/trainer";

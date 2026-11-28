@@ -37,7 +37,8 @@ public sealed class UserService(
         return rows.Select(r => new UserListItemDto(
             r.User.Id, r.User.FullName, r.User.Email!, r.User.PhoneNumber, r.Role, r.User.IsActive, r.User.Designation,
             r.User.DepartmentId, r.User.Department?.Name, r.User.MainEducation()?.Institution, r.User.CreatedAt,
-            r.Documents, r.DocumentsToReview, r.User.StudentProfile?.IdentityVerified, r.WaitingSince)).ToList();
+            r.Documents, r.DocumentsToReview, r.User.StudentProfile?.IdentityVerified, r.WaitingSince,
+            r.User.InstitutionId, r.User.Institution?.Name)).ToList();
     }
 
     public async Task<UserDetailDto> GetAsync(long id)
@@ -55,6 +56,7 @@ public sealed class UserService(
         if (string.IsNullOrEmpty(r.Password)) throw new BadRequestException("Set an initial password.");
         if (await userManager.FindByEmailAsync(email) is not null) throw new ConflictException("A user with this email already exists.");
         await ValidateRoleFieldsAsync(role, r.DepartmentId, r.Student);
+        var institutionId = await InstitutionForAsync(role, r.InstitutionId);
 
         var user = new User
         {
@@ -65,6 +67,7 @@ public sealed class UserService(
             PhoneNumber = Clean(r.Phone),
             Designation = Clean(r.Designation),
             DepartmentId = role == Roles.Mentor ? r.DepartmentId : null,
+            InstitutionId = institutionId,
             IsActive = true,
             CreatedAt = clock.UtcNow,
             CreatedById = me.UserId,
@@ -88,6 +91,8 @@ public sealed class UserService(
         await audit.LogAsync("user.create", "User", user.Id, $"{email} as {role}");
         await QueueWelcomeEmailAsync(user, role, r.Password);
         await uow.SaveChangesAsync();
+        // The institution's students' university documents still waiting now come to this account's queue.
+        if (institutionId is { } iid) await uow.Documents.RerouteWaitingAsync(institutionId: iid);
         return await GetAsync(user.Id);
     }
 
@@ -112,6 +117,8 @@ public sealed class UserService(
         user.PhoneNumber = Clean(r.Phone);
         user.Designation = Clean(r.Designation);
         user.DepartmentId = role == Roles.Mentor ? r.DepartmentId : null;
+        var oldInstitutionId = user.InstitutionId;
+        if (role == Roles.Institution) user.InstitutionId = await InstitutionForAsync(role, r.InstitutionId);
         user.LastModifiedAt = clock.UtcNow;
         user.LastModifiedById = me.UserId;
 
@@ -128,6 +135,11 @@ public sealed class UserService(
         if (!result.Succeeded) throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
         await audit.LogAsync("user.update", "User", id, email);
         await uow.SaveChangesAsync();
+        if (oldInstitutionId != user.InstitutionId)
+        {
+            if (oldInstitutionId is { } before) await uow.Documents.RerouteWaitingAsync(institutionId: before);
+            if (user.InstitutionId is { } after) await uow.Documents.RerouteWaitingAsync(institutionId: after);
+        }
         return await GetAsync(id);
     }
 
@@ -140,6 +152,8 @@ public sealed class UserService(
         user.LastModifiedById = me.UserId;
         await audit.LogAsync(isActive ? "user.activate" : "user.deactivate", "User", id, user.Email);
         await uow.SaveChangesAsync();
+        // An institution with no active account left hands its waiting files back to the Commission, and back again.
+        if (user.InstitutionId is { } iid) await uow.Documents.RerouteWaitingAsync(institutionId: iid);
         return await GetAsync(id);
     }
 
@@ -167,6 +181,15 @@ public sealed class UserService(
     }
 
     // ---------- helpers ----------
+
+    /// <summary>The institution an Institution account must have; null for every other role.</summary>
+    private async Task<long?> InstitutionForAsync(string? role, long? institutionId)
+    {
+        if (role != Roles.Institution) return null;
+        var institution = institutionId is { } id ? await uow.Universities.GetByIdAsync(id) : null;
+        if (institution is null || !institution.IsActive) throw new BadRequestException("Choose the institution this account works for.");
+        return institution.Id;
+    }
 
     /// <summary>Sign-in details for an account the administrator made. Sensitive: the body is removed once it is sent.</summary>
     private Task QueueWelcomeEmailAsync(User user, string role, string password)
@@ -241,5 +264,5 @@ public sealed class UserService(
     private static UserDetailDto ToDetail(User u, string? role) =>
         new(u.Id, u.FullName, u.Email!, u.PhoneNumber, role, u.IsActive, u.Designation, u.DepartmentId, u.Department?.Name,
             u.StudentProfile is { } s ? StudentDto(s, u.MainEducation()) : null,
-            u.CreatedAt);
+            u.CreatedAt, u.InstitutionId, u.Institution?.Name);
 }

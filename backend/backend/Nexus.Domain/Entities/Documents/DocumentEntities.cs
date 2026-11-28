@@ -1,5 +1,6 @@
 using Nexus.Domain.Abstractions;
 using Nexus.Domain.Entities.Identity;
+using Nexus.Domain.Entities.Setup;
 using Nexus.Domain.Enums;
 
 namespace Nexus.Domain.Entities.Documents;
@@ -24,6 +25,12 @@ public class DocumentType : Entity<long>
 
     /// <summary>Proves who the person is (NID, birth registration, passport). Verifying one verifies the account's identity.</summary>
     public bool IsIdentity { get; set; }
+
+    /// <summary>
+    /// Issued by the student's university (transcript, degree…). The institution on the person's main education line
+    /// verifies it instead of the Commission, and an application counts it only once it is verified.
+    /// </summary>
+    public bool ReviewedByInstitution { get; set; }
 
     /// <summary>Allowed extensions, comma separated: ".pdf,.jpg,.jpeg,.png".</summary>
     public required string Extensions { get; set; }
@@ -59,6 +66,13 @@ public class UserDocument : Entity<long>
     public long SizeBytes { get; set; }
 
     public DocumentStatus Status { get; set; } = DocumentStatus.Submitted;
+
+    /// <summary>
+    /// The institution that reviews this file, fixed when it is uploaded (and when the institution gets its first
+    /// account). Null: the Commission's administrators review it.
+    /// </summary>
+    public long? ReviewerInstitutionId { get; set; }
+    public University? ReviewerInstitution { get; set; }
     public string? ReviewNote { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public long? ReviewedById { get; set; }

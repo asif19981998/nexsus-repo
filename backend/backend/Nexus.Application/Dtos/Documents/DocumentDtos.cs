@@ -2,13 +2,26 @@ namespace Nexus.Application.Dtos.Documents;
 
 public sealed record DocumentTypeDto(
     long Id, string Code, string Name, string? Description, string Category, bool IsIdentity,
-    IReadOnlyList<string> Extensions, long MaxBytes);
+    IReadOnlyList<string> Extensions, long MaxBytes, bool ReviewedByInstitution = false);
 
 /// <summary>The current version of one document in a person's library.</summary>
 public sealed record MyDocumentDto(
     long Id, long DocumentTypeId, string TypeCode, string TypeName, string Category, int Version,
     string FileName, string ContentType, long SizeBytes, string Status, string? ReviewNote,
-    DateTime UploadedAt, DateTime? ReviewedAt, string? ReviewedBy);
+    DateTime UploadedAt, DateTime? ReviewedAt, string? ReviewedBy,
+    bool ReviewedByInstitution = false, string? ReviewerInstitution = null);
+
+/// <summary>
+/// One file in an institution's queue. StudyStatus/Programme come from the student's main education line, so the
+/// reviewer can match the file against their own records.
+/// </summary>
+public sealed record InstitutionDocumentDto(
+    long Id, long StudentId, string StudentName, string StudentEmail, string? StudentPhone,
+    string? Programme, string? Level, string? StudyStatus, int? CurrentYear, string? ResultMonth,
+    string TypeCode, string TypeName, int Version, string FileName, string ContentType, long SizeBytes,
+    string Status, string? ReviewNote, DateTime UploadedAt, DateTime? ReviewedAt, string? ReviewedBy);
+
+public sealed record InstitutionQueueDto(long InstitutionId, string Institution, int Waiting, IReadOnlyList<InstitutionDocumentDto> Items);
 
 public sealed class RejectDocumentRequest
 {

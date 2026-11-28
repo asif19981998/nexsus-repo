@@ -71,6 +71,18 @@ public interface IUserRepository
     /// <summary>Active users whose role holds the permission. Used to address notifications.</summary>
     Task<List<long>> ListIdsWithPermissionAsync(string permission);
 
+    /// <summary>Active accounts that review documents for this institution. Used to address notifications.</summary>
+    Task<List<long>> ListInstitutionReviewerIdsAsync(long institutionId);
+
+    /// <summary>The institution an Institution account works for; null for other accounts.</summary>
+    Task<long?> GetInstitutionIdAsync(long userId);
+
+    /// <summary>Every Institution account (not tracked), for the institutions list.</summary>
+    Task<List<User>> ListAllInstitutionAccountsAsync();
+
+    /// <summary>Every account of an institution, oldest (the primary account) first (not tracked).</summary>
+    Task<List<User>> ListInstitutionAccountsAsync(long institutionId);
+
     /// <summary>True when any user has this phone number (compared as stored).</summary>
     Task<bool> PhoneExistsAsync(string phone);
 
@@ -121,6 +133,27 @@ public interface IDocumentRepository : IRepository<UserDocument>
     Task<List<UserDocument>> ListAttachedAsync(string module, long applicationId);
 
     Task AttachAsync(ApplicationDocument attachment);
+
+    // ---------- institution review ----------
+
+    /// <summary>
+    /// The institution that reviews this person's university-issued documents: the university on their main education
+    /// line, when it is active and has at least one active reviewer account. Null: the Commission reviews them.
+    /// </summary>
+    Task<long?> InstitutionReviewerForAsync(long userId);
+
+    /// <summary>
+    /// Re-decides who reviews files still waiting for review, for the students of one institution or for one person.
+    /// Run after an institution or its accounts change, or after a person changes their main education line.
+    /// Saved at once. Returns how many files were looked at.
+    /// </summary>
+    Task<int> RerouteWaitingAsync(long? institutionId = null, long? userId = null);
+
+    /// <summary>Files waiting for review, per reviewing institution.</summary>
+    Task<Dictionary<long, int>> CountWaitingByInstitutionAsync();
+
+    /// <summary>An institution's queue: current files routed to it, with owner and type (not tracked). Waiting ones first.</summary>
+    Task<List<UserDocument>> ListForInstitutionAsync(long institutionId, DocumentStatus? status);
 }
 
 public interface IUnitOfWork
@@ -153,4 +186,15 @@ public interface IUnitOfWork
     ISoftSkillHonorariumRepository SoftSkillHonoraria { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Starts a database transaction for work that saves more than once (an institution and its first account).
+    /// Disposing it without <see cref="IUnitOfWorkTransaction.CommitAsync"/> rolls everything back.
+    /// </summary>
+    Task<IUnitOfWorkTransaction> BeginTransactionAsync();
+}
+
+public interface IUnitOfWorkTransaction : IAsyncDisposable
+{
+    Task CommitAsync();
 }

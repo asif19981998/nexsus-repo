@@ -92,4 +92,11 @@ public class University : Entity<long>
     public bool IsPublic { get; set; } = true;
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
+
+    // Contact details, set when the Commission registers the institution as a reviewer.
+    public const int MaxContactLength = 200;
+    public string? Address { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? Website { get; set; }
 }

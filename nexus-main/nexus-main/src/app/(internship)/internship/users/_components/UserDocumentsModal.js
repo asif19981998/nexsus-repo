@@ -80,6 +80,8 @@ export function UserDocumentsModal({ user, manage, onClose, onChanged }) {
                 <h3 className="text-xs font-semibold tracking-[0.14em] text-nexus-500 uppercase">{category}</h3>
                 {rows.map((d) => {
                   const s = STATUS[d.status] || { tone: "slate", label: d.status };
+                  // A file routed to the student's institution is that institution's to verify.
+                  const reviewable = canReview && !d.reviewerInstitution;
                   return (
                     <div key={d.id} className="space-y-2 rounded-lg border border-[#d5e3df] p-3 dark:border-nexus-800">
                       <div className="flex flex-wrap items-center gap-3">
@@ -90,6 +92,12 @@ export function UserDocumentsModal({ user, manage, onClose, onChanged }) {
                           <p className="truncate text-xs text-secondary">
                             {d.fileName} · {fileSizeLabel(d.sizeBytes)} · version {d.version} · uploaded {formatDate(d.uploadedAt)}
                           </p>
+                          {d.reviewerInstitution ? (
+                            <p className="text-xs text-secondary">
+                              {d.status === "Submitted" ? "Waiting for verification by " : "Verified through "}
+                              <span className="font-medium">{d.reviewerInstitution}</span>
+                            </p>
+                          ) : null}
                           {d.reviewedAt ? (
                             <p className="text-xs text-secondary">
                               {d.status === "Verified" ? "Verified" : "Reviewed"} by {d.reviewedBy || "—"} on {formatDate(d.reviewedAt)}
@@ -101,12 +109,12 @@ export function UserDocumentsModal({ user, manage, onClose, onChanged }) {
                           <Button size="sm" variant="outline" disabled={viewer.busy} onClick={() => viewer.open(d)}>
                             View
                           </Button>
-                          {canReview && d.status !== "Verified" ? (
+                          {reviewable && d.status !== "Verified" ? (
                             <Button size="sm" disabled={busy} onClick={() => verify(d)}>
                               Verify
                             </Button>
                           ) : null}
-                          {canReview && d.status !== "Rejected" ? (
+                          {reviewable && d.status !== "Rejected" ? (
                             <Button
                               size="sm"
                               variant="ghost"

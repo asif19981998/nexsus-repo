@@ -6,8 +6,14 @@ namespace Nexus.Application.Data;
 
 public interface IUniversityRepository : IRepository<University>
 {
-    /// <summary>By sort order, then name.</summary>
-    Task<List<University>> ListAsync(bool activeOnly);
+    /// <summary>
+    /// By sort order, then name. <paramref name="registeredOnly"/>: only institutions created on the Institutions page,
+    /// that is, with at least one active Institution account. Those are the only ones people can pick.
+    /// </summary>
+    Task<List<University>> ListAsync(bool activeOnly, bool registeredOnly = false);
+
+    /// <summary>Active, with at least one active Institution account.</summary>
+    Task<bool> IsRegisteredAsync(long id);
 }
 
 public interface ISoftSkillSetupRepository

@@ -9,8 +9,15 @@ namespace Nexus.Infrastructure.Repositories;
 
 public class UniversityRepository(NexusDbContext ctx) : BaseRepository<University>(ctx), IUniversityRepository
 {
-    public Task<List<University>> ListAsync(bool activeOnly) =>
-        Set.AsNoTracking().Where(u => !activeOnly || u.IsActive).OrderBy(u => u.SortOrder).ThenBy(u => u.Name).ToListAsync();
+    public Task<List<University>> ListAsync(bool activeOnly, bool registeredOnly = false) =>
+        Set.AsNoTracking()
+            .Where(u => !activeOnly || u.IsActive)
+            .Where(u => !registeredOnly || Ctx.Users.Any(a => a.InstitutionId == u.Id && a.IsActive))
+            .OrderBy(u => u.SortOrder).ThenBy(u => u.Name)
+            .ToListAsync();
+
+    public Task<bool> IsRegisteredAsync(long id) =>
+        Set.AnyAsync(u => u.Id == id && u.IsActive && Ctx.Users.Any(a => a.InstitutionId == u.Id && a.IsActive));
 }
 
 public class SoftSkillSetupRepository(NexusDbContext ctx) : ISoftSkillSetupRepository

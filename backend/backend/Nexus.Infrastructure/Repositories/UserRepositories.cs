@@ -17,6 +17,7 @@ public class UserRepository(NexusDbContext ctx) : IUserRepository
     {
         var q = ctx.Users.AsNoTracking()
             .Include(u => u.Department)
+            .Include(u => u.Institution)
             .Include(u => u.StudentProfile)
             .Include(u => u.Educations)
             .Select(u => new
@@ -24,9 +25,10 @@ public class UserRepository(NexusDbContext ctx) : IUserRepository
                 User = u,
                 Role = ctx.UserRoles.Where(ur => ur.UserId == u.Id).Join(ctx.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name).FirstOrDefault(),
                 Documents = ctx.Set<UserDocument>().Count(d => d.UserId == u.Id && d.IsCurrent),
-                ToReview = ctx.Set<UserDocument>().Count(d => d.UserId == u.Id && d.IsCurrent && d.Status == DocumentStatus.Submitted),
+                // The Commission's queue: files routed to an institution are that institution's to review.
+                ToReview = ctx.Set<UserDocument>().Count(d => d.UserId == u.Id && d.IsCurrent && d.Status == DocumentStatus.Submitted && d.ReviewerInstitutionId == null),
                 WaitingSince = ctx.Set<UserDocument>()
-                    .Where(d => d.UserId == u.Id && d.IsCurrent && d.Status == DocumentStatus.Submitted)
+                    .Where(d => d.UserId == u.Id && d.IsCurrent && d.Status == DocumentStatus.Submitted && d.ReviewerInstitutionId == null)
                     .Min(d => (DateTime?)d.CreatedAt),
             });
 
@@ -47,6 +49,7 @@ public class UserRepository(NexusDbContext ctx) : IUserRepository
     {
         var row = await ctx.Users.AsNoTracking()
             .Include(u => u.Department)
+            .Include(u => u.Institution)
             .Include(u => u.StudentProfile)
             .Include(u => u.Educations)
             .Where(u => u.Id == id)
@@ -84,6 +87,22 @@ public class UserRepository(NexusDbContext ctx) : IUserRepository
             .FirstOrDefaultAsync();
         return u is null ? null : (u.Email!, u.FullName);
     }
+
+    public Task<List<long>> ListInstitutionReviewerIdsAsync(long institutionId) =>
+        (from ur in ctx.UserRoles
+         join rp in ctx.RolePermissions on ur.RoleId equals rp.RoleId
+         join u in ctx.Users on ur.UserId equals u.Id
+         where rp.Permission.Code == Permissions.InstitutionDocumentsReview && u.IsActive && u.InstitutionId == institutionId
+         select u.Id).Distinct().ToListAsync();
+
+    public Task<long?> GetInstitutionIdAsync(long userId) =>
+        ctx.Users.Where(u => u.Id == userId).Select(u => u.InstitutionId).FirstOrDefaultAsync();
+
+    public Task<List<User>> ListAllInstitutionAccountsAsync() =>
+        ctx.Users.AsNoTracking().Where(u => u.InstitutionId != null).OrderBy(u => u.CreatedAt).ThenBy(u => u.Id).ToListAsync();
+
+    public Task<List<User>> ListInstitutionAccountsAsync(long institutionId) =>
+        ctx.Users.AsNoTracking().Where(u => u.InstitutionId == institutionId).OrderBy(u => u.CreatedAt).ThenBy(u => u.Id).ToListAsync();
 
     public Task<bool> PhoneExistsAsync(string phone) => ctx.Users.AnyAsync(u => u.PhoneNumber == phone);
 

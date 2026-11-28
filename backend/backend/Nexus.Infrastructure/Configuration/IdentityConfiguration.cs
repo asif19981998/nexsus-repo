@@ -12,6 +12,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(u => u.Designation).HasMaxLength(150);
 
         b.HasOne(u => u.Department).WithMany().HasForeignKey(u => u.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(u => u.Institution).WithMany().HasForeignKey(u => u.InstitutionId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(u => u.StudentProfile).WithOne(p => p.User).HasForeignKey<StudentProfile>(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(u => u.TrainerProfile).WithOne(p => p.User).HasForeignKey<TrainerProfile>(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         b.HasMany(u => u.UserRoles).WithOne().HasForeignKey(ur => ur.UserId).IsRequired();
