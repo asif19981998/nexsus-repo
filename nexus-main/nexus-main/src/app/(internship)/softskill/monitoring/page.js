@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button, EmptyState, ErrorState, PageHeader, buttonClass } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { LuxuryLoader } from "@/components/brand/LuxuryLoader";
 import { NoAccess } from "@/components/layout/InternshipShell";
 import { useApiQuery, useSession } from "@/hooks/useApi";
@@ -33,7 +34,7 @@ export default function MonitoringPage() {
     <div className="space-y-4">
       <PageHeader
         title="Monitoring visits"
-        description="The Commission sends you to Soft Skill university groups (cl.14 ঘ). Observe, rate and report; the coordinator reads your recommendations."
+        description={<>The Commission sends you to Soft Skill university groups <ClauseInfo scheme="softskill" clause="cl.14 ঘ" />. Observe, rate and report; the coordinator reads your recommendations.</>}
       />
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
         <div className="space-y-5">
@@ -69,7 +70,7 @@ export default function MonitoringPage() {
             )}
           </Card>
         </div>
-        <Card title="My honorarium" description={`One per visit reported (cl.17). Paid ${formatCurrency(totals.paid)}${totals.due ? ` · due ${formatCurrency(totals.due)}` : ""}.`}>
+        <Card title="My honorarium" clause="cl.17" clauseNote="One honorarium per monitoring visit reported." description={`One per visit reported. Paid ${formatCurrency(totals.paid)}${totals.due ? ` · due ${formatCurrency(totals.due)}` : ""}.`}>
           <HonorariumTable rows={honoraria.data} showPerson={false} emptyMessage="Appears once a visit is reported." />
         </Card>
       </div>

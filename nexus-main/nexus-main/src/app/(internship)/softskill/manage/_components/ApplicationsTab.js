@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Badge, Button, DataTable, Drawer, ErrorState, Input, Select, StatusBadge, Textarea } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { useOpenDocument } from "@/hooks/useOpenDocument";
 import { api, qs } from "@/lib/api";
 import { SP } from "@/lib/softskillPermissions";
 import { formatDate } from "@/lib/formatters";
 import { ErrorText, Fact } from "../../_components/ui";
+import { renderClauses } from "@/components/ui/clauseText";
 
 /** cl.9: the Commission screens applications and selects up to each university's seats (cl.6 ক). */
 export function ApplicationsTab({ setup }) {
@@ -43,7 +45,7 @@ export function ApplicationsTab({ setup }) {
             render: (a) => (
               <button type="button" className="text-left font-medium text-nexus-700 hover:underline dark:text-nexus-300" onClick={() => setOpenId(a.id)}>
                 {a.student.name}
-                <span className="block text-xs font-normal text-secondary">{a.basis}</span>
+                <span className="block text-xs font-normal text-secondary">{renderClauses(a.basis)}</span>
               </button>
             ),
           },
@@ -104,7 +106,7 @@ function ApplicationDrawer({ id, onClose, onChanged }) {
           </div>
           <dl className="grid gap-3 sm:grid-cols-2">
             <Fact label="Email">{a.student.email}</Fact>
-            <Fact label="Qualified as (cl.7)">{a.basis}</Fact>
+            <Fact label={<>Qualified as <ClauseInfo scheme="softskill" clause="cl.7" /></>}>{a.basis}</Fact>
             <Fact label="Applied">{formatDate(a.appliedAt)}</Fact>
             <Fact label="Screening score">{a.screeningScore != null ? `${a.screeningScore}/100` : null}</Fact>
           </dl>
@@ -133,7 +135,7 @@ function ApplicationDrawer({ id, onClose, onChanged }) {
 
           {before && (can(SP.applicationScreen) || can(SP.applicationSelect)) ? (
             <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-              <p className="font-semibold">Screening (cl.9)</p>
+              <p className="font-semibold">Screening <ClauseInfo scheme="softskill" clause="cl.9" note="The Commission screens and selects up to each university's seats." /></p>
               {can(SP.applicationScreen) ? (
                 <div className="flex flex-wrap items-end gap-2">
                   <Input label="Score (optional, 0–100)" type="number" value={score} onChange={(e) => setScore(e.target.value)} className="max-w-40" />

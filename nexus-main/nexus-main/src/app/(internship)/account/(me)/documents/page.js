@@ -10,6 +10,7 @@ import { useOpenDocument } from "@/hooks/useOpenDocument";
 import { api } from "@/lib/api";
 import { fileSizeLabel, formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/cn";
+import { renderClauses } from "@/components/ui/clauseText";
 
 const CATEGORIES = ["Identity", "Academic", "Career", "Other"];
 const STATUS = {
@@ -209,7 +210,7 @@ function DocumentRow({ type, doc, busy, neededBy, onUpload, onView, onDelete }) 
         <p className="truncate text-xs text-secondary">
           {doc
             ? `${doc.fileName} · ${fileSizeLabel(doc.sizeBytes)} · version ${doc.version} · ${formatDate(doc.uploadedAt)}`
-            : type.description || `${formats(type.extensions)}, up to ${fileSizeLabel(type.maxBytes)}`}
+            : renderClauses(type.description) || `${formats(type.extensions)}, up to ${fileSizeLabel(type.maxBytes)}`}
         </p>
         {doc?.status === "Rejected" && doc.reviewNote ? <p className="text-xs text-danger">Reviewer: {doc.reviewNote}</p> : null}
         {doc?.reviewedByInstitution && doc.status === "Submitted" ? (
@@ -271,7 +272,7 @@ function ProgrammeNeed({ need }) {
       <span className="rounded bg-violet-50 px-1.5 py-0.5 font-semibold text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">
         {need.programme}
       </span>
-      {need.note ? <span className="text-secondary">: {need.note}</span> : null}
+      {need.note ? <span className="text-secondary">: {renderClauses(need.note)}</span> : null}
     </li>
   );
 }
@@ -339,7 +340,7 @@ function UploadModal({ types, initialTypeId, current, onClose, onDone }) {
               className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-sage file:px-3 file:py-2 file:text-sm file:font-medium file:text-nexus-800 dark:file:bg-nexus-800 dark:file:text-nexus-100"
             />
             <p className="text-xs text-secondary">
-              {formats(type.extensions)}, up to {fileSizeLabel(type.maxBytes)}.{type.description ? ` ${type.description}` : ""}
+              {formats(type.extensions)}, up to {fileSizeLabel(type.maxBytes)}.{type.description ? <> {renderClauses(type.description)}</> : ""}
             </p>
             {file ? <p className="text-xs">{`${file.name} · ${fileSizeLabel(file.size)}`}</p> : null}
             {existing ? (

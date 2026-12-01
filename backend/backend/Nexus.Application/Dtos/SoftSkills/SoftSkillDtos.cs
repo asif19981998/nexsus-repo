@@ -311,7 +311,8 @@ public sealed class FinalReportRequest
 
 public sealed record StipendRowDto(
     long TraineeId, string Student, string University, string BatchCode, int No, string Status, int Amount, string? Reason,
-    decimal? Marks, int? MaxMarks, int MonthAttendancePct, DateTime? PaidAt, string? PaidBy, string? SlipNumber);
+    decimal? Marks, int? MaxMarks, int MonthAttendancePct, DateTime? PaidAt, string? PaidBy, string? SlipNumber,
+    long PayeeId, string? PayoutTo, PaymentInfo? Payment);
 
 public sealed record SoftSkillOverviewDto(
     int OpenBatches, int UniversityGroups, int SeatsLeft, int ApplicationsToScreen, int ActiveTrainees, int TrainersPending,
@@ -359,7 +360,8 @@ public sealed record UniversityGroupHealthDto(
 
 public sealed record HonorariumRowDto(
     string Kind, long SourceId, PersonRefDto Person, string Role, long UniversityGroupId, string University, string BatchCode,
-    DateOnly Date, string Description, int Amount, string Status, DateTime? PaidAt, string? PaidBy, string? SlipNumber);
+    DateOnly Date, string Description, int Amount, string Status, DateTime? PaidAt, string? PaidBy, string? SlipNumber,
+    string? PayoutTo = null, PaymentInfo? Payment = null);
 
 public sealed record HonorariumRatesDto(decimal TrainerPerSession, decimal CoordinatorPerUniversityGroup, decimal ExpertPerVisit);
 

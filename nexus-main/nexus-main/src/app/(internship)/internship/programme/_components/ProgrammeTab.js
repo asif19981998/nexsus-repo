@@ -3,13 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarRange, CircleCheck, CircleX, FileText, ImageIcon, Percent, Users, Wallet } from "lucide-react";
-import { Badge, Button, Checkbox, EmptyState, Modal, Progress, StatCard, Textarea } from "@/components/ui";
+import { Badge, Button, Checkbox, EmptyState, Modal, Progress, RuleClause, StatCard, Textarea } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { useOpenDocument } from "@/hooks/useOpenDocument";
 import { api } from "@/lib/api";
 import { P } from "@/lib/internshipPermissions";
 import { fileSizeLabel, formatCurrency, formatDate } from "@/lib/formatters";
+import { renderClauses } from "@/components/ui/clauseText";
 
 function Card({ title, description, aside, children, className = "" }) {
   return (
@@ -29,11 +31,11 @@ function Card({ title, description, aside, children, className = "" }) {
 /** How a UGC internship runs, start to finish (cl.9–15). */
 const JOURNEY = [
   ["Apply", "To an open batch, with a statement and up to 3 departments"],
-  ["Selection test", "Written, oral or online (cl.9)"],
+  ["Selection test", "Written, oral or online", "cl.9"],
   ["Placement", "In a UGC department with a mentor"],
-  ["Monthly report", "Each month: report → review → allowance paid with a slip (cl.10)"],
-  ["Final report", "Within 15 working days of the end (cl.11 ট)"],
-  ["Certificate", "Graded on attendance, report and evaluation (cl.15)"],
+  ["Monthly report", "Each month: report → review → allowance paid with a slip", "cl.10"],
+  ["Final report", "Within 15 working days of the end", "cl.11 ট"],
+  ["Certificate", "Graded on attendance, report and evaluation", "cl.15"],
 ];
 
 const DOC_STATUS = {
@@ -47,7 +49,7 @@ const DOC_STATUS = {
  */
 function ApplyDocuments({ checklist, error }) {
   const viewer = useOpenDocument();
-  if (error) return <p className="text-sm text-danger">{error.message}</p>;
+  if (error) return <p className="text-sm text-danger">{renderClauses(error.message)}</p>;
   if (!checklist) return <p className="text-sm text-secondary">Matching your documents…</p>;
   const rows = checklist.rows.filter((r) => r.met || r.required);
   if (!rows.length) return null;
@@ -55,7 +57,7 @@ function ApplyDocuments({ checklist, error }) {
     <section className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-sm font-medium">
-          Documents sent with this application <span className="text-xs font-normal text-secondary">(cl.7)</span>
+          Documents sent with this application <ClauseInfo scheme="internship" clause="cl.7" />
         </h3>
         <Link href="/account/documents" className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">
           Manage in My documents
@@ -161,11 +163,13 @@ export function ProgrammeTab({ myApp, onApplied }) {
         <StatCard
           label="Duration"
           value={`${policy.minMonths}–${policy.maxMonths} months`}
-          hint="Not renewable (cl.8)"
+          hint="Not renewable"
+          clause="cl.8"
+          clauseScheme="internship"
           icon={<CalendarRange className="h-5 w-5" />}
           tone="blue"
         />
-        <StatCard label="Seats per batch" value={policy.batchSize} hint="Selected by test (cl.9)" icon={<Users className="h-5 w-5" />} tone="violet" />
+        <StatCard label="Seats per batch" value={policy.batchSize} hint="Selected by test" clause="cl.9" clauseScheme="internship" icon={<Users className="h-5 w-5" />} tone="violet" />
         <StatCard
           label="Attendance needed"
           value={`${policy.minAttendancePct}%`}
@@ -178,7 +182,7 @@ export function ProgrammeTab({ myApp, onApplied }) {
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
         <div className="space-y-5">
           <Card title="Open batches" aside={batches.data ? <Badge tone="blue">{batches.data.length} open</Badge> : null}>
-            {batches.error ? <p className="text-danger">{batches.error.message}</p> : null}
+            {batches.error ? <p className="text-danger">{renderClauses(batches.error.message)}</p> : null}
             {batches.data?.length ? (
               <div className="space-y-3">
                 {batches.data.map((b) => {
@@ -236,11 +240,14 @@ export function ProgrammeTab({ myApp, onApplied }) {
 
           <Card title="How it works" description="UGC takes interns into its own departments under the UGC Internship Policy.">
             <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {JOURNEY.map(([title, text], i) => (
+              {JOURNEY.map(([title, text, clause], i) => (
                 <li key={title} className="flex gap-3 rounded-xl bg-white/60 p-3 dark:bg-nexus-800/60">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-nexus-600 text-xs font-semibold text-white">{i + 1}</span>
                   <span>
-                    <span className="block font-semibold">{title}</span>
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      {title}
+                      <ClauseInfo scheme="internship" clause={clause} note={text} />
+                    </span>
                     <span className="text-xs text-secondary">{text}</span>
                   </span>
                 </li>
@@ -251,12 +258,12 @@ export function ProgrammeTab({ myApp, onApplied }) {
         </div>
 
         <Card
-          title="Your eligibility"
-          description="Checked against cl.7 of the policy and your profile."
+          title={<>Your eligibility <ClauseInfo scheme="internship" clause="cl.7" note="Who may apply: each rule below is one condition of this clause." /></>}
+          description="Checked against the policy and your profile."
           aside={elig.data ? <Badge tone={eligible ? "green" : "red"}>{eligible ? "Eligible" : "Not eligible"}</Badge> : null}
           className="h-fit lg:sticky lg:top-24"
         >
-          {elig.error ? <p className="text-danger">{elig.error.message}</p> : null}
+          {elig.error ? <p className="text-danger">{renderClauses(elig.error.message)}</p> : null}
           {elig.loading && !elig.data ? <p className="text-secondary">Checking…</p> : null}
           <ul className="space-y-3">
             {(elig.data?.rules || []).map((r) => (
@@ -267,8 +274,11 @@ export function ProgrammeTab({ myApp, onApplied }) {
                   <CircleX className={`mt-0.5 h-4 w-4 shrink-0 ${r.group ? "text-secondary" : "text-danger"}`} aria-label="Not met" />
                 )}
                 <span>
-                  <span className="font-medium">{r.label}</span> <span className="text-xs text-secondary">({r.clause})</span>
-                  <span className="block text-xs text-secondary">{r.detail}</span>
+                  <span className="flex items-center gap-1.5 font-medium">
+                    {r.label}
+                    <RuleClause clause={r.clause} label={r.label} policy="UGC Internship Policy" />
+                  </span>
+                  <span className="block text-xs text-secondary">{renderClauses(r.detail)}</span>
                   {r.id === "documents" && !r.met ? (
                     <Link href="/account/documents" className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">
                       Upload in My documents →
@@ -302,7 +312,7 @@ export function ProgrammeTab({ myApp, onApplied }) {
           <Textarea
             label={
               <>
-                Statement of purpose <span className="text-xs font-normal text-secondary">(cl.13)</span>
+                Statement of purpose <ClauseInfo scheme="internship" clause="cl.13" />
               </>
             }
             value={statement}
@@ -313,7 +323,7 @@ export function ProgrammeTab({ myApp, onApplied }) {
           />
           <fieldset>
             <legend className="mb-2 text-sm font-medium">
-              Preferred departments (up to {policy.maxPreferredDepartments}) <span className="text-xs font-normal text-secondary">(cl.12)</span>
+              Preferred departments (up to {policy.maxPreferredDepartments}) <ClauseInfo scheme="internship" clause="cl.12" />
             </legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {setup.departments.map((d) => (

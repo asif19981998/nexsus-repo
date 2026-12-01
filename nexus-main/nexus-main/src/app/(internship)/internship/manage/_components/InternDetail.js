@@ -23,6 +23,7 @@ import {
   Tabs,
   Textarea,
 } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
 import {
   AttendanceRegister,
@@ -33,11 +34,13 @@ import {
   monthLabel,
   scoresLabel,
 } from "@/components/domain/PaymentSlip";
+import { PayModal, PaymentDetails } from "@/components/domain/Payout";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api, qs } from "@/lib/api";
 import { LEAVE_TONE, P } from "@/lib/internshipPermissions";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { MonthlyTab } from "@/app/(internship)/internship/attendance/_components/MonthlyTab";
+import { renderClauses } from "@/components/ui/clauseText";
 
 function Card({ title, aside, children, className = "" }) {
   return (
@@ -136,6 +139,7 @@ export function InternDetail({ id }) {
     note: "",
   });
   const [slip, setSlip] = useState(null);
+  const [paying, setPaying] = useState(null);
   const saved = app?.internship?.evaluation;
   const scores = editedScores ?? Object.fromEntries(Object.entries(saved?.scores || {}).map(([k, v]) => [k, String(v)]));
   const recommendation = editedRecommendation ?? saved?.recommendation ?? "";
@@ -146,10 +150,10 @@ export function InternDetail({ id }) {
     return res;
   };
 
-  // Pay a month from here too; the API returns the bill list, so reload the intern afterwards and open the new slip.
-  const pay = async (b) => {
-    const paid = await run(() => api.post(`/internship/bills/${id}/${b.month}/pay${qs({ status: "Paid" })}`), `Paid: ${monthLabel(b.month)}`);
-    if (!paid) return;
+  // Pay a month from here too (through the pay modal, which throws on failure); the API returns the bill list, so
+  // reload the intern afterwards and open the new slip.
+  const pay = async (b, form) => {
+    await api.upload(`/internship/bills/${id}/${b.month}/pay${qs({ status: "Paid" })}`, form);
     const fresh = await api.get(`/internship/interns/${id}`);
     setData(fresh);
     const bill = fresh.internship.bills.find((x) => x.month === b.month);
@@ -161,6 +165,7 @@ export function InternDetail({ id }) {
         department: fresh.internship.department.name,
         mentor: fresh.internship.mentor?.name,
       });
+    return true;
   };
 
   const openMonth = (b) => {
@@ -267,7 +272,7 @@ export function InternDetail({ id }) {
             "In progress"
           )}
         </Fact>
-        {it.outcome?.reasons?.length ? <p className="text-sm text-danger sm:col-span-2 lg:col-span-4">{it.outcome.reasons.join(" ")}</p> : null}
+        {it.outcome?.reasons?.length ? <p className="text-sm text-danger sm:col-span-2 lg:col-span-4">{renderClauses(it.outcome.reasons.join(" "))}</p> : null}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -295,7 +300,9 @@ export function InternDetail({ id }) {
         <StatCard
           label="Final evaluation"
           value={it.evaluation ? `${it.evaluation.total}/100` : "—"}
-          hint={outcome.grade ? `Suggested grade ${outcome.grade}` : "After the final report (cl.14)"}
+          hint={outcome.grade ? `Suggested grade ${outcome.grade}` : "After the final report"}
+          clause="cl.14"
+          clauseScheme="internship"
           icon={<Award className="h-5 w-5" />}
           tone="violet"
         />
@@ -336,7 +343,7 @@ export function InternDetail({ id }) {
         <TabPanel value="allowance" className="space-y-3">
           <p className="text-sm text-secondary">
             Each month: the intern submits a report when it ends → the mentor reviews attendance, conduct, discipline and work skill and sets the absent days →
-            UGC pays and issues a slip (cl.10). Allowance {formatCurrency(policy.monthlyAllowance)}/month, excl. VAT and tax.
+            UGC pays and issues a slip <ClauseInfo scheme="internship" clause="cl.10" />. Allowance {formatCurrency(policy.monthlyAllowance)}/month, excl. VAT and tax.
           </p>
           <DataTable
             emptyMessage="The internship has not started yet."
@@ -395,7 +402,12 @@ export function InternDetail({ id }) {
               {
                 key: "status",
                 label: "Status",
-                render: (b) => <StatusBadge status={b.status} />,
+                render: (b) => (
+                  <div className="space-y-1">
+                    <StatusBadge status={b.status} />
+                    {b.status === "Paid" ? <PaymentDetails payment={b.payment} /> : null}
+                  </div>
+                ),
               },
               {
                 key: "act",
@@ -412,7 +424,20 @@ export function InternDetail({ id }) {
                       </Button>
                     ) : null}
                     {b.status === "Ready to pay" && can(P.billPay) ? (
-                      <Button size="sm" disabled={busy} onClick={() => pay(b)}>
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          setPaying({
+                            bill: b,
+                            payeeId: app.student.id,
+                            payeeName: app.student.name,
+                            amount: b.net,
+                            title: `Allowance for ${monthLabel(b.month)}`,
+                            okMessage: `Paid: ${monthLabel(b.month)}`,
+                          })
+                        }
+                      >
                         Pay {formatCurrency(b.net)}
                       </Button>
                     ) : null}
@@ -557,7 +582,7 @@ export function InternDetail({ id }) {
 
         <TabPanel value="report" className="grid gap-4 lg:grid-cols-2">
           <Card
-            title="Final report (cl.11 ট)"
+            title={<>Final report <ClauseInfo scheme="internship" clause="cl.11 ট" note="Due within 15 working days of the end." /></>}
             aside={
               <span className="text-xs text-secondary">
                 Due {formatDate(it.reportDeadline)} ({policy.reportWorkingDays} working days after end)
@@ -603,13 +628,13 @@ export function InternDetail({ id }) {
             )}
           </Card>
 
-          <Card title="Department evaluation (cl.14)" aside={it.evaluation ? <Badge tone="green">Total {it.evaluation.total}/100</Badge> : null}>
+          <Card title={<>Department evaluation <ClauseInfo scheme="internship" clause="cl.14" /></>} aside={it.evaluation ? <Badge tone="green">Total {it.evaluation.total}/100</Badge> : null}>
             {it.evaluation?.evaluatorName ? (
               <p className="text-xs text-secondary">
                 By {it.evaluation.evaluatorName}, {formatDate(it.evaluation.at)}
               </p>
             ) : null}
-            {it.evaluationBlockedReason && can(P.evaluationSubmit) ? <p className="text-secondary">{it.evaluationBlockedReason}</p> : null}
+            {it.evaluationBlockedReason && can(P.evaluationSubmit) ? <p className="text-secondary">{renderClauses(it.evaluationBlockedReason)}</p> : null}
             {open && (canEvaluate || it.evaluation) ? (
               <>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -671,12 +696,12 @@ export function InternDetail({ id }) {
                 <Fact label="Mentor">{it.mentor?.name || "—"}</Fact>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Assigned tasks (cl.13)</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Assigned tasks <ClauseInfo scheme="internship" clause="cl.13" /></p>
                 <p className="mt-1 text-secondary">{it.tasks}</p>
               </div>
             </Card>
 
-            <Card title="Placement history (cl.12)">
+            <Card title={<>Placement history <ClauseInfo scheme="internship" clause="cl.12" note="Department placement and transfers." /></>}>
               <ol className="space-y-3 border-l-2 border-nexus-600/40 pl-4">
                 {it.placements.map((p, i) => (
                   <li key={`${p.from}-${i}`} className="relative">
@@ -687,7 +712,7 @@ export function InternDetail({ id }) {
                     </p>
                     <p className="text-xs text-secondary">
                       From {formatDate(p.from)}
-                      {p.note ? ` · ${p.note}` : ""}
+                      {p.note ? <> · {renderClauses(p.note)}</> : ""}
                     </p>
                   </li>
                 ))}
@@ -721,7 +746,7 @@ export function InternDetail({ id }) {
                   options={(transferMentors.length ? transferMentors : mentors.data || []).map((m) => ({ value: String(m.id), label: m.name }))}
                   placeholder="Keep current"
                 />
-                <Input label="Reason (cl.12)" value={transfer.reason} onChange={(e) => setTransfer({ ...transfer, reason: e.target.value })} />
+                <Input label={<>Reason <ClauseInfo scheme="internship" clause="cl.12" /></>} value={transfer.reason} onChange={(e) => setTransfer({ ...transfer, reason: e.target.value })} />
                 <Button
                   variant="outline"
                   disabled={busy}
@@ -751,7 +776,7 @@ export function InternDetail({ id }) {
         </TabPanel>
 
         <TabPanel value="outcome" className="space-y-4">
-          <Card title="Completion and certificate (cl.15)">
+          <Card title={<>Completion and certificate <ClauseInfo scheme="internship" clause="cl.15" note="Graded on attendance, report and evaluation." /></>}>
             <ul className="space-y-2">
               <Check ok={!sum.belowMin}>
                 Attendance {sum.pct}% (minimum {policy.minAttendancePct}%)
@@ -762,7 +787,7 @@ export function InternDetail({ id }) {
                 {outcome.grade ? ` → suggested grade ${outcome.grade}` : ""}
               </Check>
             </ul>
-            {outcome.reasons.length ? <p className="text-danger">{outcome.reasons.join(" ")}</p> : <p className="text-success">All conditions met.</p>}
+            {outcome.reasons.length ? <p className="text-danger">{renderClauses(outcome.reasons.join(" "))}</p> : <p className="text-success">All conditions met.</p>}
             {open ? (
               <div className="flex flex-wrap gap-2">
                 {live && can(P.internComplete) ? (
@@ -790,7 +815,7 @@ export function InternDetail({ id }) {
           </Card>
 
           {live && can(P.internTerminate) ? (
-            <Card title="Terminate (cl.11 ঠ)" className="border-danger/40">
+            <Card title={<>Terminate <ClauseInfo scheme="internship" clause="cl.11 ঠ" /></>} className="border-danger/40">
               <p className="text-secondary">Only for a conduct or discipline breach. This ends the internship and cannot be undone here.</p>
               <div className="grid gap-3 sm:grid-cols-[3fr_auto] sm:items-end">
                 <Input label="Reason" value={terminate} onChange={(e) => setTerminate(e.target.value)} />
@@ -835,7 +860,7 @@ export function InternDetail({ id }) {
               </div>
             </div>
             <details className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-              <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-secondary">Attendance register (cl.11 জ)</summary>
+              <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-secondary">Attendance register <ClauseInfo scheme="internship" clause="cl.11 জ" /></summary>
               <div className="pt-2">
                 <AttendanceRegister days={month.register} />
               </div>
@@ -843,7 +868,7 @@ export function InternDetail({ id }) {
             {month.status !== "Paid" && can(P.evaluationSubmit) ? (
               <>
                 <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
-                  Monthly review (cl.10), 0–{MONTHLY_CRITERION_MAX} each · total {MONTHLY_CRITERIA.reduce((n, c) => n + (Number(monthEval[c.key]) || 0), 0)}
+                  Monthly review <ClauseInfo scheme="internship" clause="cl.10" />, 0–{MONTHLY_CRITERION_MAX} each · total {MONTHLY_CRITERIA.reduce((n, c) => n + (Number(monthEval[c.key]) || 0), 0)}
                   /100
                 </p>
                 <div className="grid gap-3 sm:grid-cols-4">
@@ -926,6 +951,7 @@ export function InternDetail({ id }) {
         ) : null}
       </Modal>
 
+      <PayModal target={paying} onClose={() => setPaying(null)} onSubmit={(form) => pay(paying.bill, form)} />
       <PaymentSlipModal slip={slip} onClose={() => setSlip(null)} />
     </div>
   );

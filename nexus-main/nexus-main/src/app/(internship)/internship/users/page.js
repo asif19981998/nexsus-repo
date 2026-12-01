@@ -19,6 +19,7 @@ import {
   TabList,
   Tabs,
 } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { NoAccess, useSetup } from "@/components/layout/InternshipShell";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api, qs } from "@/lib/api";
@@ -26,6 +27,7 @@ import { P, roleLabel } from "@/lib/internshipPermissions";
 import { formatDate } from "@/lib/formatters";
 import { UserDocumentsModal } from "./_components/UserDocumentsModal";
 import { ReviewQueue } from "./_components/ReviewQueue";
+import { stripClauses } from "@/components/ui/clauseText";
 
 const ROLE_TONE = { Admin: "violet", Mentor: "blue", Student: "teal", Trainer: "cyan", Monitor: "amber", Institution: "green" };
 
@@ -237,7 +239,7 @@ export default function UsersPage() {
                   label: "Role",
                   render: (u) =>
                     u.role ? (
-                      <span title={roleInfo[u.role]}>
+                      <span title={stripClauses(roleInfo[u.role])}>
                         <Badge tone={ROLE_TONE[u.role] || "slate"}>{roleLabel(u.role)}</Badge>
                       </span>
                     ) : (
@@ -367,7 +369,7 @@ export default function UsersPage() {
 
           {effectiveRole === "Student" ? (
             <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-              <legend className="px-1 text-sm font-medium">Academic details (used for the cl.7 eligibility check)</legend>
+              <legend className="px-1 text-sm font-medium">Academic details (used for the eligibility check) <ClauseInfo scheme="internship" clause="cl.7" /></legend>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Input label="University" value={form.university} onChange={set("university")} />
                 <Input label="Programme" value={form.programme} onChange={set("programme")} placeholder="e.g. BSc in CSE" />
@@ -380,13 +382,13 @@ export default function UsersPage() {
                     { value: "Postgraduate", label: "Postgraduate" },
                   ]}
                 />
-                <Input label="Year of study" type="number" value={form.currentYear} onChange={set("currentYear")} hint="4th year qualifies under cl.7 (ka)" />
+                <Input label="Year of study" type="number" value={form.currentYear} onChange={set("currentYear")} hint={<>4th year qualifies <ClauseInfo scheme="internship" clause="cl.7 ক" /></>} />
                 <Input
                   label="Graduation month"
                   type="month"
                   value={form.graduationMonth}
                   onChange={set("graduationMonth")}
-                  hint="Within 12 months qualifies under cl.7 (kha)"
+                  hint={<>Within 12 months qualifies <ClauseInfo scheme="internship" clause="cl.7 খ" /></>}
                 />
               </div>
               <Checkbox label="Identity verified" checked={form.identityVerified} onChange={(e) => setForm({ ...form, identityVerified: e.target.checked })} />

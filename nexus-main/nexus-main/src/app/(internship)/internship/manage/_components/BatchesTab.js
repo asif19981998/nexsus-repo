@@ -3,11 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Badge, Button, DataTable, ErrorState, Input, Modal, StatusBadge, Textarea } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { P } from "@/lib/internshipPermissions";
 import { formatDate } from "@/lib/formatters";
+import { renderClauses } from "@/components/ui/clauseText";
 
 export const NEXT = {
   Draft: { to: "Applications open", label: "Open applications" },
@@ -128,7 +130,7 @@ export function BatchFormModal({ open, batch, onClose, onSaved }) {
             <p className="font-semibold">Override needed</p>
             <ul className="list-disc pl-5">
               {override.map((r) => (
-                <li key={r}>{r}</li>
+                <li key={r}>{renderClauses(r)}</li>
               ))}
             </ul>
             {can(P.batchOverride) ? (
@@ -183,7 +185,7 @@ export function BatchesTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-secondary">
-          Limits: {policy.batchSize} seats per batch and {policy.maxBatchesPerYear} batches per year. Going over needs a recorded override by the Commission (cl.6 গ).
+          Limits: {policy.batchSize} seats per batch and {policy.maxBatchesPerYear} batches per year. Going over needs a recorded override by the Commission. <ClauseInfo scheme="internship" clause="cl.6 গ" />
         </p>
         {manage ? <Button onClick={() => setModal("new")}>Create batch</Button> : null}
       </div>

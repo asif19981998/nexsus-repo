@@ -18,6 +18,7 @@ public static class Links
     public const string Student = "/internship/programme";
     public const string Manage = "/internship/manage";
     public const string MyDocuments = "/account/documents";
+    public const string MyProfile = "/account/profile";
 
     /// <summary>An institution account's queue of its students' documents.</summary>
     public const string Verification = "/verification";

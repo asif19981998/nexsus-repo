@@ -146,7 +146,7 @@ public sealed partial class DatabaseSeeder
             ("photo", "PHOTO", true, RequirementCondition.Always, null),
             ("identity", "NID", true, RequirementCondition.Always, "Any one of these"),
             ("identity", "PASSPORT", true, RequirementCondition.Always, null),
-            ("staff-id", "STAFF_ID", true, RequirementCondition.Always, "cl.12 (ক): trainers are the university's own teachers"),
+            ("staff-id", "STAFF_ID", true, RequirementCondition.Always, "Trainers are the university's own teachers (cl.12 ক)"),
             ("cv", "CV", true, RequirementCondition.Always, null),
             ("tot", "TOT", false, RequirementCondition.Always, "Upload it once you finish the UGC ToT (cl.12 খ)"),
         ]);

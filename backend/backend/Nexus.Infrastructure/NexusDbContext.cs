@@ -42,6 +42,7 @@ public class NexusDbContext(DbContextOptions<NexusDbContext> options) : Identity
 
     public DbSet<University> Universities => Set<University>();
     public DbSet<TrainerProfile> TrainerProfiles => Set<TrainerProfile>();
+    public DbSet<PayoutAccount> PayoutAccounts => Set<PayoutAccount>();
 
     public DbSet<SoftSkillPolicy> SoftSkillPolicies => Set<SoftSkillPolicy>();
     public DbSet<SoftSkillTopic> SoftSkillTopics => Set<SoftSkillTopic>();

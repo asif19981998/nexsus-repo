@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UGC Internship — সম্পূর্ণ প্রসিডিউর (প্রেজেন্টেশন)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@500..700&display=swap">
+<style>
+:root {
+  --ink: #14243A;
+  --paper: #F7F5EF;
+  --paper2: #EBF0EF;
+  --card: #FDFCF8;
+  --line: #D3DAD9;
+  --muted: #4A5568;
+  --stu: #2D66AD;
+  --adm: #A8501A;
+  --men: #2A7354;
+  --dec: #FBF0D2;
+  --decline: #C9962B;
+  --no: #F7E3E3;
+  --noink: #8C2232;
+  --ok: #E3F1EA;
+  --okink: #1F5C42;
+  --arrow: #8A97A3;
+}
+
+section {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Hind Siliguri', Arial, sans-serif;
+  padding: 128px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  box-sizing: border-box;
+}
+section.alt { background: var(--paper2); }
+section.dark { background: var(--ink); color: #F4F1E8; }
+
+h1, h2, h3 { font-family: 'Anek Bangla', 'Hind Siliguri', Arial, sans-serif; font-weight: 600; margin: 0; }
+h1 { font-size: 112px; line-height: 1.1; }
+h2 { font-size: 64px; line-height: 1.15; }
+h3 { font-size: 32px; line-height: 1.25; }
+
+.head { display: flex; flex-direction: column; gap: 10px; }
+.eyebrow { font-size: 24px; font-weight: 600; color: #5B6B7A; margin: 0; }
+.dark .eyebrow { color: #A9BCC2; }
+.lead { font-size: 30px; line-height: 1.4; color: var(--muted); margin: 0; }
+.note { font-size: 24px; line-height: 1.4; color: var(--muted); margin: 0; }
+.sub { font-size: 40px; line-height: 1.35; color: #C9D6D9; margin: 0; }
+
+/* rows and columns of steps */
+.row { display: flex; align-items: stretch; }
+.cols { display: flex; gap: 40px; align-items: stretch; }
+.col { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+.grid4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 24px; }
+.arr { width: 36px; height: 22px; background: var(--arrow); align-self: center; margin: 0 10px; flex: none; }
+.arrd { width: 22px; height: 28px; background: var(--arrow); align-self: center; flex: none; }
+
+.card {
+  flex: 1;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+.card.dec { background: var(--dec); border-color: var(--decline); }
+.card.okc { background: var(--ok); border-color: #9CC9B2; }
+.card .t { font-size: 26px; line-height: 1.35; color: var(--muted); margin: 0; }
+.card .tk { font-size: 26px; line-height: 1.35; color: var(--ink); margin: 0; }
+.card .num { font-family: 'Anek Bangla', Arial, sans-serif; font-size: 80px; font-weight: 700; line-height: 1; color: var(--ink); margin: 0; }
+.card ul { font-size: 26px; line-height: 1.4; color: var(--muted); margin: 0; padding-left: 30px; }
+.tight .card { padding: 18px 18px; gap: 10px; }
+.tight .card h3 { font-size: 28px; }
+.tight .card .t { font-size: 24px; }
+
+.chips { display: flex; gap: 10px; flex-wrap: wrap; }
+.chip { font-size: 24px; font-weight: 600; line-height: 1.2; padding: 4px 16px; border-radius: 40px; align-self: flex-start; color: #FBFBF6; margin: 0; }
+.chip.stu { background: var(--stu); }
+.chip.adm { background: var(--adm); }
+.chip.men { background: var(--men); }
+.chip.q { background: var(--decline); color: var(--ink); }
+
+.no { background: var(--no); color: var(--noink); font-size: 24px; line-height: 1.35; padding: 12px 18px; border-radius: 14px; margin: 0; }
+.yes { background: var(--ok); color: var(--okink); font-size: 24px; line-height: 1.35; padding: 12px 18px; border-radius: 14px; margin: 0; }
+.flowline { font-size: 26px; line-height: 1.4; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 14px 20px; margin: 0; }
+
+table.t { font-size: 26px; color: var(--ink); width: 100%; }
+table.t tr.h { background: #DDE5E4; }
+table.t tr.b { background: #F0F3F1; }
+
+.check { width: 40px; height: 40px; color: var(--men); flex: none; }
+.ck { display: flex; gap: 16px; align-items: flex-start; }
+
+/* motion: steps arrive in order */
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+.in { animation: rise 420ms ease-out both; animation-delay: calc(var(--i, 0) * 110ms); }
+
+
+html, body { margin: 0; height: 100%; background: #0E1A2B; overflow: hidden; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#stage > section { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; display: none; }
+#stage > section.active { display: flex; }
+section aside { display: none; }
+p { margin: 0; }
+table.t { border-collapse: collapse; }
+table.t th, table.t td { padding: 0.35em 0.6em; text-align: left; vertical-align: top; border-bottom: 1px solid #D3DAD9; }
+table.t th { font-weight: 600; }
+.arr-r { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%, 60% 100%, 60% 70%, 0 70%); }
+.arr-d { clip-path: polygon(30% 0, 70% 0, 70% 60%, 100% 60%, 50% 100%, 0 60%, 30% 60%); }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; align-items: center; justify-content: center;
+  padding: 10px; font: 14px/1.2 Arial, sans-serif; color: #C9D6D9; background: rgba(14,26,43,.85); opacity: 0; transition: opacity .2s; }
+body:hover #bar { opacity: 1; }
+#bar button { font: inherit; color: inherit; background: #23344B; border: 1px solid #3A4E68; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+#notes { position: fixed; left: 16px; right: 16px; bottom: 60px; max-height: 30vh; overflow: auto; display: none;
+  font: 18px/1.5 'Hind Siliguri', Arial, sans-serif; color: #F4F1E8; background: rgba(14,26,43,.95); border: 1px solid #3A4E68; border-radius: 10px; padding: 16px 20px; }
+body.show-notes #notes { display: block; }
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  html, body { height: auto; overflow: visible; background: none; }
+  #stage { position: static; transform: none !important; width: auto; height: auto; }
+  #stage > section { position: relative; display: flex !important; page-break-after: always; break-after: page; }
+  #stage > section * { animation: none !important; }
+  #bar, #notes { display: none !important; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+<section id="cover" class="dark" style="justify-content:space-between" data-transition="fade">
+<div class="head">
+<p class="eyebrow">Nexus · UGC Internship Programme</p>
+<h1>UGC Internship<br>সম্পূর্ণ প্রসিডিউর</h1>
+<p class="sub">রেজিস্ট্রেশন থেকে সনদ পর্যন্ত — কে, কখন, কী করে</p>
+</div>
+<div class="chips">
+<p class="chip stu">Student / Intern</p>
+<p class="chip adm">Admin — ইউজিসি</p>
+<p class="chip men">Mentor — বিভাগ</p>
+</div>
+<aside>এই প্রেজেন্টেশনে UGC Internship সিস্টেমের পুরো প্রসিডিউর ধাপে ধাপে দেখানো হয়েছে: অ্যাকাউন্ট খোলা থেকে শুরু করে সনদ পাওয়া পর্যন্ত। প্রতিটি স্লাইডে রঙিন চিহ্ন দিয়ে বোঝানো আছে কাজটা কোন রোলের: নীল Student, কমলা Admin, সবুজ Mentor।</aside>
+</section>
+<section id="roles">
+<div class="head">
+<p class="eyebrow">পরিচিতি</p>
+<h2>তিনটি রোল মিলে পুরো কাজ চলে</h2>
+</div>
+<div class="grid3">
+<div class="card in" style="--i:0">
+<p class="chip stu">Student / Intern</p>
+<h3>আবেদন করে, ইন্টার্নশিপ করে</h3>
+<ul>
+<li>নিজে অ্যাকাউন্ট খোলে (বা Admin খুলে দেয়)</li>
+<li>প্রোফাইল ও ডকুমেন্ট দেয়</li>
+<li>আবেদন করে, পরীক্ষা দেয়</li>
+<li>প্রতিদিন হাজিরা, ছুটির আবেদন</li>
+<li>মাসিক ও চূড়ান্ত প্রতিবেদন দেয়</li>
+</ul>
+</div>
+<div class="card in" style="--i:1">
+<p class="chip adm">Admin — ইউজিসি</p>
+<h3>পুরো প্রোগ্রাম চালায়</h3>
+<ul>
+<li>ইউজার তৈরি, ডকুমেন্ট যাচাই</li>
+<li>ব্যাচ খোলে</li>
+<li>বাছাই, নম্বর, নির্বাচন</li>
+<li>পদায়ন, বদলী, বাতিল</li>
+<li>ভাতা পরিশোধ ও সনদ</li>
+</ul>
+</div>
+<div class="card in" style="--i:2">
+<p class="chip men">Mentor — বিভাগ</p>
+<h3>শুধু নিজের ইন্টার্ন দেখে</h3>
+<ul>
+<li>অ্যাকাউন্ট শুধু Admin খোলে</li>
+<li>ছুটির সিদ্ধান্ত দেয়</li>
+<li>অনুপস্থিতি চিহ্নিত করে</li>
+<li>প্রতি মাসের মূল্যায়ন</li>
+<li>চূড়ান্ত প্রতিবেদন ও মূল্যায়ন</li>
+</ul>
+</div>
+</div>
+<p class="note">Trainer ও Monitor রোল Soft Skill Training-এর — এই প্রেজেন্টেশনের বাইরে।</p>
+<aside>সিস্টেমে মূলত তিনটি রোল। Student বা Intern আবেদন করে ও ইন্টার্নশিপ করে। Admin হলো ইউজিসি প্রশাসন, হিসাব শাখা ও কমিশনের কাজ একসাথে — বাছাই, পদায়ন, ভাতা, সনদ সবই Admin করে। Mentor হলো যে বিভাগে ইন্টার্ন বসে তার সুপারভাইজার; তিনি শুধু নিজের ইন্টার্নদের দেখতে পান। প্রতিটি রোল কী দেখবে তা অনুমতি (permission) দিয়ে নিয়ন্ত্রিত, আর API প্রতিটি কাজে সেটি যাচাই করে।</aside>
+</section>
+<section id="journey" class="alt">
+<div class="head">
+<p class="eyebrow">পরিচিতি</p>
+<h2>৬টি ধাপে পুরো যাত্রা</h2>
+</div>
+<div class="row">
+<div class="card in" style="--i:0"><p class="num">১</p><h3>অ্যাকাউন্ট ও লগইন</h3><div class="chips"><p class="chip stu">Student</p><p class="chip adm">Admin</p></div></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:1"><p class="num">২</p><h3>প্রোফাইল ও ডকুমেন্ট</h3><div class="chips"><p class="chip stu">Student</p><p class="chip adm">Admin</p></div></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:2"><p class="num">৩</p><h3>ব্যাচ, আবেদন ও নির্বাচন</h3><div class="chips"><p class="chip adm">Admin</p><p class="chip stu">Student</p></div></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:3"><p class="num">৪</p><h3>হাজিরা ও ছুটি</h3><div class="chips"><p class="chip stu">Student</p><p class="chip men">Mentor</p></div></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:4"><p class="num">৫</p><h3>মাসিক প্রতিবেদন ও ভাতা</h3><div class="chips"><p class="chip stu">Student</p><p class="chip men">Mentor</p><p class="chip adm">Admin</p></div></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:5"><p class="num">৬</p><h3>সমাপ্তি ও সনদ</h3><div class="chips"><p class="chip adm">Admin</p><p class="chip stu">Student</p><p class="chip men">Mentor</p></div></div>
+</div>
+<p class="lead">প্রতিটি ধাপে সংশ্লিষ্ট ব্যক্তি নোটিফিকেশন পান, আর সব পরিবর্তন অডিট লগে লেখা থাকে।</p>
+<aside>পুরো প্রক্রিয়াটা ছয়টি ধাপে ভাগ করা। প্রথম দুই ধাপে মানুষটি সিস্টেমে ঢোকে ও নিজের তথ্য-ডকুমেন্ট দেয়। তৃতীয় ধাপে ব্যাচ খোলা, আবেদন ও নির্বাচন। চতুর্থ ও পঞ্চম ধাপ ইন্টার্নশিপ চলাকালীন: প্রতিদিনের হাজিরা আর প্রতি মাসের ভাতা। ষষ্ঠ ধাপে সমাপ্তি ও সনদ। পরের স্লাইডগুলোতে প্রতিটি ধাপ আলাদা করে দেখাব।</aside>
+</section>
+<section id="account">
+<div class="head">
+<p class="eyebrow">ধাপ ১ · অ্যাকাউন্ট</p>
+<h2>অ্যাকাউন্ট খোলার দুটি পথ</h2>
+</div>
+<div class="cols">
+<div class="col">
+<p class="chip stu">পথ ক · নিজে রেজিস্ট্রেশন</p>
+<div class="card in" style="--i:0"><p class="tk"><b>১.</b> <b>/register</b> ফর্ম: নাম, ইমেইল, মোবাইল, পাসওয়ার্ড</p></div>
+<div class="arrd arr-d" aria-hidden="true"></div>
+<div class="card in" style="--i:1"><p class="tk"><b>২.</b> ধরন বাছাই: Student, অথবা Trainer (বিশ্ববিদ্যালয়ের শিক্ষক)</p></div>
+<div class="arrd arr-d" aria-hidden="true"></div>
+<div class="card okc in" style="--i:2"><p class="tk"><b>৩.</b> অ্যাকাউন্ট + খালি প্রোফাইল তৈরি, সাথে সাথে লগইন</p></div>
+<p class="no">ইমেইল বা মোবাইল আগে নিবন্ধিত থাকলে আটকে যায় → “Sign in করুন”</p>
+</div>
+<div class="col">
+<p class="chip adm">পথ খ · Admin খুলে দেয়</p>
+<div class="card in" style="--i:3"><p class="tk"><b>১.</b> <b>Users → Create user</b></p></div>
+<div class="arrd arr-d" aria-hidden="true"></div>
+<div class="card in" style="--i:4"><p class="tk"><b>২.</b> রোল বাছাই: Admin / Mentor / Student / Trainer / Monitor — পরে বদলানো যায় না</p></div>
+<div class="arrd arr-d" aria-hidden="true"></div>
+<div class="card in" style="--i:5"><p class="tk"><b>৩.</b> Mentor হলে বিভাগ; Student হলে একাডেমিক তথ্য</p></div>
+<div class="arrd arr-d" aria-hidden="true"></div>
+<div class="card okc in" style="--i:6"><p class="tk"><b>৪.</b> প্রাথমিক পাসওয়ার্ড ব্যবহারকারীকে জানায়</p></div>
+</div>
+</div>
+<aside>অ্যাকাউন্ট দুইভাবে খোলা যায়। পথ ক: শিক্ষার্থী নিজে /register পেজে গিয়ে ফর্ম পূরণ করে। এখানে শুধু দুটি ধরন খোলা — Student আর Trainer। একই ইমেইল বা মোবাইল দিয়ে দ্বিতীয় অ্যাকাউন্ট খোলা যায় না। পথ খ: Admin নিজে Users পেজ থেকে যেকোনো রোলের অ্যাকাউন্ট খুলে দেন। Admin, Mentor ও Monitor অ্যাকাউন্ট কেবল এভাবেই খোলা যায়। রোল একবার ঠিক হলে আর বদলায় না।</aside>
+</section>
+<section id="login" class="alt">
+<div class="head">
+<p class="eyebrow">ধাপ ১ · লগইন</p>
+<h2>লগইন করলে রোল অনুযায়ী পর্দা খোলে</h2>
+</div>
+<div class="row">
+<div class="card in" style="--i:0"><p class="chip stu">সবাই</p><h3>/login</h3><p class="t">ইমেইল + পাসওয়ার্ড</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card dec in" style="--i:1"><p class="chip q">যাচাই</p><h3>পাসওয়ার্ড ঠিক? অ্যাকাউন্ট সক্রিয়?</h3><p class="no">না → প্রবেশ নেই; ৫ বার ভুলে কিছুক্ষণ লক</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card okc in" style="--i:2"><p class="chip q">হ্যাঁ</p><h3>Dashboard</h3><p class="t">রোলের অনুমতি অনুযায়ী মেনু ও অপেক্ষমাণ কাজ</p></div>
+</div>
+<table class="t">
+<tr class="h"><th style="width:22%">রোল</th><th>মেনুতে যা দেখে</th></tr>
+<tr><td>Student / Intern</td><td>Dashboard · UGC Internship · My profile (ডকুমেন্টসহ) · My attendance</td></tr>
+<tr class="b"><td>Admin</td><td>Users · UGC Internship (Overview, Batches, Applications, Interns, Allowance) · Attendance</td></tr>
+<tr><td>Mentor</td><td>UGC Internship → শুধু নিজের Interns · Attendance · My profile</td></tr>
+</table>
+<aside>সবাই একই লগইন পেজ ব্যবহার করে। পাসওয়ার্ড ভুল হলে বা অ্যাকাউন্ট নিষ্ক্রিয় করা থাকলে ঢোকা যায় না; পরপর ৫ বার ভুল হলে অ্যাকাউন্ট কিছুক্ষণ লক থাকে। লগইনের পর সবাই Dashboard-এ যায়, কিন্তু কে কোন মেনু দেখবে তা রোলের অনুমতি ঠিক করে। নিচের টেবিলে তিন রোলের মেনু দেখানো হলো।</aside>
+</section>
+<section id="docs">
+<div class="head">
+<p class="eyebrow">ধাপ ২ · ডকুমেন্ট</p>
+<h2>ডকুমেন্ট আপলোড ও যাচাই</h2>
+</div>
+<div class="row">
+<div class="card in" style="--i:0"><p class="chip stu">Student</p><h3>আপলোড</h3><p class="t">My profile → My documents</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card dec in" style="--i:1"><p class="chip q">সিস্টেম</p><h3>ধরন ও সাইজ ঠিক?</h3><p class="t">PDF / JPG / PNG</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:2"><p class="chip stu">Student</p><h3>Waiting for review</h3><p class="t">Admin-এর তালিকায় যায়</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:3"><p class="chip adm">Admin</p><h3>ফাইল খুলে দেখে</h3><p class="t">Users → Waiting for review</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card dec in" style="--i:4"><p class="chip q">Admin</p><h3>ফাইল ঠিক আছে?</h3><p class="t">Verify, নয়তো Reject</p></div>
+</div>
+<div class="grid3">
+<p class="no in" style="--i:5">ভুল ধরন বা বড় ফাইল → আপলোড হয় না, সঠিক ফাইল দিতে হয়</p>
+<p class="no in" style="--i:6">Reject + কারণ → শিক্ষার্থী নোটিফিকেশন পায় → নতুন ফাইল দেয় (নতুন ভার্সন, আবার রিভিউ)</p>
+<p class="yes in" style="--i:7">Verify → NID / জন্মনিবন্ধন / পাসপোর্ট হলে প্রোফাইলে <b>Identity verified</b> — সব প্রোগ্রামে গ্রহণযোগ্য</p>
+</div>
+<p class="note">একবার আপলোড করলেই সব প্রোগ্রামে কাজে লাগে। নিজের ডকুমেন্ট নিজে যাচাই করা যায় না — অন্য Admin করেন।</p>
+<aside>শিক্ষার্থী My profile-এর ভেতরে My documents ট্যাবে ফাইল আপলোড করে। সিস্টেম প্রথমে দেখে ফাইলটা আসলেই PDF, JPG বা PNG কিনা এবং সাইজ সীমার মধ্যে কিনা। ঠিক থাকলে ফাইলটি Admin-এর Waiting for review তালিকায় যায়, যেখানে সবচেয়ে পুরোনোটা আগে থাকে। Admin ফাইল খুলে Verify করেন, নয়তো কারণ লিখে Reject করেন। Reject হলে শিক্ষার্থী নতুন ফাইল দেয়, সেটা নতুন ভার্সন হিসেবে আবার রিভিউতে যায়। পরিচয়ের কোনো ডকুমেন্ট Verify হলে শিক্ষার্থীর পরিচয় যাচাই হয়ে যায় — আবেদনের জন্য এটা জরুরি।</aside>
+</section>
+<section id="doclist" class="alt">
+<div class="head">
+<p class="eyebrow">ধাপ ২ · ডকুমেন্ট</p>
+<h2>আবেদনের আগে যে ডকুমেন্ট লাগবে</h2>
+</div>
+<table class="t">
+<tr class="h"><th style="width:42%">ডকুমেন্ট</th><th>কখন লাগে</th></tr>
+<tr><td>ছবি (Photo)</td><td>আবশ্যক</td></tr>
+<tr class="b"><td>NID / জন্মনিবন্ধন / পাসপোর্ট</td><td>আবশ্যক — যেকোনো একটি</td></tr>
+<tr><td>CV</td><td>আবশ্যক</td></tr>
+<tr class="b"><td>ট্রান্সক্রিপ্ট</td><td>আবশ্যক</td></tr>
+<tr><td>ছাত্রত্ব সনদ</td><td>এখনো পড়লে আবশ্যক — শেষ ৩ মাসের মধ্যে ইস্যু করা</td></tr>
+<tr class="b"><td>ডিগ্রি সনদ</td><td>স্নাতক শেষ হলে আবশ্যক — প্রভিশনাল সনদ চলবে</td></tr>
+<tr><td>সুপারিশপত্র</td><td>ঐচ্ছিক — শিক্ষক বা বিভাগীয় প্রধানের</td></tr>
+</table>
+<p class="lead">আপলোড থাকলেই আবেদন করা যায়; Admin আবেদন দেখার সময় যাচাই করেন। আবেদনের সময়ের ভার্সনটাই আবেদনের সাথে থেকে যায়।</p>
+<aside>এই তালিকাটা ডেটাবেসে সেট করা, তাই নতুন রিলিজ ছাড়াই বদলানো যায়। পরিচয়ের জন্য তিনটির যেকোনো একটি দিলেই চলে। ছাত্রত্ব সনদ নাকি ডিগ্রি সনদ লাগবে, সেটা প্রোফাইলের তথ্য দেখে সিস্টেম নিজেই ঠিক করে। আবেদন জমা দেওয়ার মুহূর্তে যে ভার্সনগুলো ছিল সেগুলো আবেদনের সাথে সংযুক্ত হয়ে যায়; পরে নতুন ফাইল দিলেও জমা দেওয়া আবেদন বদলায় না।</aside>
+</section>
+<section id="batch">
+<div class="head">
+<p class="eyebrow">ধাপ ৩ · ব্যাচ</p>
+<h2>Admin ব্যাচ খোলে — নীতিমালার সীমার মধ্যে</h2>
+</div>
+<div class="grid4">
+<div class="card in" style="--i:0"><p class="num">২০</p><p class="t">জন আসন প্রতি ব্যাচে</p></div>
+<div class="card in" style="--i:1"><p class="num">২টি</p><p class="t">ব্যাচ প্রতি বছরে</p></div>
+<div class="card in" style="--i:2"><p class="num">৩–৬</p><p class="t">মাস মেয়াদ, নবায়নযোগ্য নয়</p></div>
+<div class="card in" style="--i:3"><p class="num">২০,০০০৳</p><p class="t">মাসিক ভাতা (ভ্যাট ও ট্যাক্স ব্যতীত)</p></div>
+</div>
+<div class="row">
+<div class="card in" style="--i:4"><p class="chip adm">Admin</p><h3>Batches → নতুন ব্যাচ</h3><p class="t">আসন, মেয়াদ, আবেদনের সময়সীমা</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card dec in" style="--i:5"><p class="chip q">সিস্টেম</p><h3>আসন &gt; ২০ বা বছরে ৩য় ব্যাচ?</h3><p class="t">হ্যাঁ হলে লিখিত কারণসহ ওভাররাইড (অডিটে থাকে)</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card okc in" style="--i:6"><p class="chip adm">Admin</p><h3>Applications open</h3><p class="t">শিক্ষার্থীরা ব্যাচটি দেখতে পায়</p></div>
+</div>
+<p class="note">ব্যাচের অবস্থা: Draft → Applications open → Selection → Running → Completed (অথবা Cancelled)</p>
+<aside>ইউজিসি নীতিমালা অনুযায়ী প্রতি ব্যাচে ২০ জন, বছরে সর্বোচ্চ দুটি ব্যাচ, আর মেয়াদ ৩ থেকে ৬ মাস। Admin এর বেশি চাইলে সিস্টেম আটকে দেয়, যতক্ষণ না লিখিত কারণ দিয়ে ওভাররাইড করা হয়। সেই কারণ ব্যাচে দেখা যায় এবং অডিট লগে থাকে। নীতিমালার এই সংখ্যাগুলো ডেটাবেসে আছে, তাই কমিশন বদলালে কোড বদলাতে হয় না।</aside>
+</section>
+<section id="eligible" class="alt">
+<div class="head">
+<p class="eyebrow">ধাপ ৩ · যোগ্যতা</p>
+<h2>আবেদনের আগে সিস্টেম ৬টি শর্ত যাচাই করে</h2>
+</div>
+<div class="grid3">
+<div class="card in" style="--i:0"><div class="ck"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><p class="tk"><b>১.</b> ৪র্থ বর্ষ স্নাতক বা স্নাতকোত্তর — অথবা গত ১২ মাসে ডিগ্রি শেষ</p></div></div>
+<div class="card in" style="--i:1"><div class="ck"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><p class="tk"><b>২.</b> Nexus-এ পরিচয় যাচাই হয়েছে (Identity verified)</p></div></div>
+<div class="card in" style="--i:2"><div class="ck"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><p class="tk"><b>৩.</b> আগে UGC ইন্টার্নশিপ করেননি — নবায়নযোগ্য নয়</p></div></div>
+<div class="card in" style="--i:3"><div class="ck"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><p class="tk"><b>৪.</b> অন্য কোনো চলমান আবেদন নেই</p></div></div>
+<div class="card in" style="--i:4"><div class="ck"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><p class="tk"><b>৫.</b> দরকারি সব ডকুমেন্ট আপলোড করা</p></div></div>
+<div class="card in" style="--i:5"><div class="ck"><svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><p class="tk"><b>৬.</b> ব্যাচ Applications open, আর সময়সীমার মধ্যে</p></div></div>
+</div>
+<p class="no">একটিও না মিললে আবেদন বন্ধ থাকে, আর পর্দায় কোন শর্ত মেলেনি তা কারণসহ দেখায়।</p>
+<aside>শিক্ষার্থী UGC Internship পেজে ঢুকলেই নিজের যোগ্যতার তালিকা দেখতে পায়: প্রতিটি শর্ত মিলেছে কিনা, আর না মিললে কেন। প্রথম শর্তটি নীতিমালার ৭ নম্বর অনুচ্ছেদ থেকে: চতুর্থ বর্ষ বা স্নাতকোত্তর, অথবা ডিগ্রি শেষ হওয়ার পর এক বছর পার হয়নি। তৃতীয়টি ৮ নম্বর অনুচ্ছেদ: একজন একবারই ইন্টার্নশিপ করতে পারবেন। বাকিগুলো প্ল্যাটফর্মের নিজস্ব নিয়ম। সব শর্ত সার্ভারে যাচাই হয়, তাই পর্দায় পাশ কাটানো যায় না।</aside>
+</section>
+<section id="select">
+<div class="head">
+<p class="eyebrow">ধাপ ৩ · নির্বাচন</p>
+<h2>আবেদন থেকে Active পর্যন্ত</h2>
+</div>
+<div class="row tight">
+<div class="card in" style="--i:0"><p class="chip stu">Student</p><h3>আবেদন</h3><p class="t">উদ্দেশ্য-বিবরণী + সর্বোচ্চ ৩টি পছন্দের বিভাগ</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card dec in" style="--i:1"><p class="chip adm">Admin</p><h3>Shortlist?</h3><p class="t">আবেদন ও ডকুমেন্ট যাচাই</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:2"><p class="chip stu">Student</p><h3>পরীক্ষা</h3><p class="t">লিখিত / মৌখিক / অনলাইন</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:3"><p class="chip adm">Admin</p><h3>নম্বর</h3><p class="t">১০০-এর মধ্যে, তারপর র‍্যাংক</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card dec in" style="--i:4"><p class="chip adm">Admin</p><h3>Selected?</h3><p class="t">আসন সংখ্যা পর্যন্ত</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card okc in" style="--i:5"><p class="chip adm">Admin</p><h3>পদায়ন → Active</h3><p class="t">বিভাগ + মেন্টর + শুরুর তারিখ</p></div>
+</div>
+<div class="grid3">
+<p class="no in" style="--i:6">Shortlist না হলে → <b>Rejected</b> (কারণসহ)। পরের ব্যাচে আবার আবেদন করা যায়।</p>
+<p class="no in" style="--i:7">আসন না থাকলে → <b>Waitlisted</b>; আসন খালি হলে Selected হয়।</p>
+<p class="no in" style="--i:8">নির্বাচনের আগে পর্যন্ত শিক্ষার্থী নিজে প্রত্যাহার করতে পারে → <b>Withdrawn</b></p>
+</div>
+<p class="lead">প্রতিটি অবস্থা বদলালে শিক্ষার্থী নোটিফিকেশন পায়। পদায়নের পর ইন্টার্ন মেন্টরের তালিকায় যুক্ত হয়।</p>
+<aside>শিক্ষার্থী আবেদন জমা দিলে Admin-এর কাছে নোটিফিকেশন যায়। Admin আবেদন ও সংযুক্ত ডকুমেন্ট দেখে Shortlist করেন, নয়তো কারণ লিখে Reject করেন। Shortlist হলে পরীক্ষা — লিখিত, মৌখিক বা অনলাইন। Admin নম্বর লেখেন, সিস্টেম র‍্যাংক তালিকা বানায়। নম্বর থাকা প্রার্থীদের থেকে আসন সংখ্যা পর্যন্ত Selected করা যায়, বাকিরা Waitlisted। শেষে Admin বিভাগ, মেন্টর, শুরুর তারিখ ও মেয়াদ দিয়ে পদায়ন করলে অবস্থা Active হয় — এখান থেকেই ইন্টার্নশিপ শুরু।</aside>
+</section>
+<section id="attend" class="alt">
+<div class="head">
+<p class="eyebrow">ধাপ ৪ · হাজিরা ও ছুটি</p>
+<h2>প্রতিদিনের হাজিরা ও ছুটি</h2>
+</div>
+<div class="cols">
+<div class="col">
+<p class="chip stu">প্রতিদিনের হাজিরা · Intern</p>
+<div class="card in" style="--i:0"><p class="tk"><b>১.</b> মোবাইল অ্যাপে Check-in: সেলফি + লোকেশন</p></div>
+<div class="arrd arr-d" aria-hidden="true"></div>
+<div class="card dec in" style="--i:1"><p class="tk"><b>২.</b> কার্যদিবস? সেন্টারের সীমানার ভেতরে? না হলে হাজিরা নেওয়া হয় না</p></div>
+<div class="arrd arr-d" aria-hidden="true"></div>
+<div class="card okc in" style="--i:2"><p class="tk"><b>৩.</b> <b>Present</b> — দিন শেষে Check-out</p></div>
+<p class="no">Check-in না থাকলে = অনুমোদনহীন অনুপস্থিতি (ভাতা কাটা যায়)</p>
+</div>
+<div class="col">
+<p class="chip men">ছুটি · Intern → Mentor</p>
+<div class="card in" style="--i:3"><p class="tk"><b>১.</b> ইন্টার্ন তারিখ + কারণসহ ছুটির আবেদন করে</p></div>
+<div class="arrd arr-d" aria-hidden="true"></div>
+<div class="card dec in" style="--i:4"><p class="tk"><b>২.</b> Mentor (বা Admin) সিদ্ধান্ত দেন: মঞ্জুর?</p></div>
+<div class="arrd arr-d" aria-hidden="true"></div>
+<div class="card okc in" style="--i:5"><p class="tk"><b>৩.</b> <b>Approved</b> — ভাতা কাটে না, তবে ৮০% হিসাবে উপস্থিত গণ্য নয়</p></div>
+<p class="no">Rejected হলে ছুটি নয়; ওই দিন check-in না থাকলে অনুপস্থিত</p>
+</div>
+</div>
+<p class="note">মোট উপস্থিতি অন্তত ৮০% লাগবে। Admin প্রয়োজনে বদলী (অন্য বিভাগ / মেন্টর) বা শৃঙ্খলা ভঙ্গে বাতিল (Terminated) করতে পারেন।</p>
+<aside>হাজিরা শুধু মোবাইল অ্যাপে নেওয়া হয়: সেলফি আর লোকেশন দিয়ে। কার্যদিবস না হলে, বা ইন্টার্ন তার বিভাগের সেন্টারের নির্ধারিত সীমানার বাইরে থাকলে, হাজিরা নেওয়া হয় না। যেদিন check-in নেই, সেদিন অনুমোদনহীন অনুপস্থিতি, যার জন্য ভাতা কাটা যেতে পারে। ছুটি লাগলে ইন্টার্ন আগে আবেদন করে, মেন্টর বা Admin সিদ্ধান্ত দেন। সাপ্তাহিক ছুটি, সরকারি ছুটি আর সেন্টারের লোকেশন Admin Attendance পেজে ঠিক করেন। মোট উপস্থিতি ৮০%-এর নিচে নামলে সতর্কতা আসে, আর সনদ আটকে যায়।</aside>
+</section>
+<section id="monthly">
+<div class="head">
+<p class="eyebrow">ধাপ ৫ · ভাতা</p>
+<h2>প্রতি মাসে: প্রতিবেদন → মূল্যায়ন → পরিশোধ</h2>
+</div>
+<div class="row">
+<div class="card in" style="--i:0"><p class="chip stu">Intern</p><h3>মাসিক প্রতিবেদন</h3><p class="t">মাস শেষে জমা; এটাই ওই মাসের বিল, হাজিরা খাতা সংযুক্ত</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:1"><p class="chip men">Mentor</p><h3>মাসিক মূল্যায়ন</h3><p class="t">উপস্থিতি, আচরণ, শৃঙ্খলা, দক্ষতা — প্রতিটি ০–২৫; কর্তনের অনুপস্থিত দিন</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:2"><p class="chip adm">Admin</p><h3>পরিশোধ</h3><p class="t">Allowance ট্যাব: মূল্যায়িত মাস Mark paid</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card okc in" style="--i:3"><p class="chip stu">Intern</p><h3>পরিশোধ স্লিপ</h3><p class="t">দেখে ও প্রিন্ট করে</p></div>
+</div>
+<p class="flowline in" style="--i:4"><b>ভাতা</b> = ২০,০০০৳ × (ওই মাসে ইন্টার্নশিপের কার্যদিবস ÷ মাসের মোট কার্যদিবস) − কর্তনের দিন × দৈনিক হার</p>
+<p class="no in" style="--i:5">শেষ মাসের ভাতা চূড়ান্ত প্রতিবেদন গৃহীত না হওয়া পর্যন্ত <b>Withheld</b> থাকে।</p>
+<p class="note">মাসের অবস্থা: Accruing → Report due → Awaiting evaluation → Ready to pay → Paid</p>
+<aside>প্রতিটি মাস শেষ হলে ইন্টার্ন সেই মাসের কাজের ওপর একটা প্রতিবেদন দেয়। এটাই ওই মাসের বিল, আর মাসের হাজিরা খাতা এর সাথে যুক্ত থাকে। জমার পর আর বদলানো যায় না। মেন্টর চারটি মানদণ্ডে নম্বর দেন এবং হাজিরা খাতা দেখে কয়দিনের ভাতা কাটা হবে তা লেখেন। তারপর Admin মাসটি পরিশোধ করেন, তখন নিট অঙ্ক স্থির হয় আর পরিশোধ স্লিপ তৈরি হয়। শেষ মাসের ভাতা আটকে থাকে যতক্ষণ না চূড়ান্ত প্রতিবেদন গৃহীত হয় — নীতিমালার ১১ (ট) অনুচ্ছেদ।</aside>
+</section>
+<section id="finish" class="alt">
+<div class="head">
+<p class="eyebrow">ধাপ ৬ · সনদ</p>
+<h2>সমাপ্তি, চূড়ান্ত মূল্যায়ন ও সনদ</h2>
+</div>
+<div class="row tight">
+<div class="card in" style="--i:0"><p class="chip adm">Admin</p><h3>Completed</h3><p class="t">মেয়াদ শেষে চিহ্নিত করেন</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:1"><p class="chip stu">Intern</p><h3>চূড়ান্ত প্রতিবেদন</h3><p class="t">শেষের ১৫ কর্মদিবসের মধ্যে</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card dec in" style="--i:2"><p class="chip men">Mentor</p><h3>প্রতিবেদন ঠিক?</h3><p class="t">গ্রহণ, নয়তো সংশোধন চান</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:3"><p class="chip men">Mentor</p><h3>চূড়ান্ত মূল্যায়ন</h3><p class="t">নম্বর + লিখিত সুপারিশ</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card dec in" style="--i:4"><p class="chip adm">Admin</p><h3>Issue outcome</h3><p class="t">সিস্টেম শর্ত যাচাই করে</p></div>
+</div>
+<div class="cols">
+<div class="col">
+<p class="flowline">সনদের শর্ত: উপস্থিতি ≥ ৮০% · প্রতিবেদন গৃহীত · মূল্যায়ন জমা · নম্বর ≥ পাস মান</p>
+<p class="yes">সব মিললে → <b>Certified</b>: গ্রেড + সনদ নম্বর; শিক্ষার্থী সনদ দেখতে পায়</p>
+<p class="no">কোনোটা না মিললে → <b>Not certified</b>, কারণসহ</p>
+</div>
+<div class="col">
+<table class="t">
+<tr class="h"><th style="width:40%">নম্বর</th><th>গ্রেড</th></tr>
+<tr><td>৯০ বা বেশি</td><td>Outstanding (অসাধারণ)</td></tr>
+<tr class="b"><td>৮০–৮৯</td><td>Excellent (অতি উত্তম)</td></tr>
+<tr><td>৭০–৭৯</td><td>Good (উত্তম)</td></tr>
+<tr class="b"><td>৬০–৬৯</td><td>Satisfactory (সন্তোষজনক)</td></tr>
+</table>
+</div>
+</div>
+<aside>মেয়াদ শেষ হলে Admin ইন্টার্নশিপকে Completed চিহ্নিত করেন, আর ইন্টার্ন নোটিফিকেশন পায় যে ১৫ কর্মদিবসের মধ্যে চূড়ান্ত প্রতিবেদন দিতে হবে। মেন্টর প্রতিবেদন পড়ে গ্রহণ করেন বা সংশোধন চান। তারপর মেন্টর চূড়ান্ত মূল্যায়ন ও সুপারিশ জমা দেন। এরপর Admin Issue outcome চাপলে সিস্টেম চারটি শর্ত যাচাই করে: সব মিললে গ্রেডসহ সনদ, না মিললে Not certified কারণসহ। গ্রেডের সীমা এখনো ইউজিসির সাথে চূড়ান্ত হয়নি; এগুলো ডিফল্ট, ডেটাবেসে বদলানো যায়। চূড়ান্ত প্রতিবেদন গৃহীত হলে শেষ মাসের আটকে থাকা ভাতাও পরিশোধ করা যায়।</aside>
+</section>
+<section id="status">
+<div class="head">
+<p class="eyebrow">সারসংক্ষেপ</p>
+<h2>একটি আবেদনের অবস্থা — শুরু থেকে শেষ</h2>
+</div>
+<div class="row tight">
+<div class="card in" style="--i:0"><h3>Submitted</h3><p class="t">আবেদন জমা</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:1"><h3>Shortlisted</h3><p class="t">পরীক্ষার জন্য বাছাই</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:2"><h3>Selected</h3><p class="t">আসন পেয়েছে</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:3"><h3>Active</h3><p class="t">পদায়ন, ইন্টার্নশিপ চলছে</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card in" style="--i:4"><h3>Completed</h3><p class="t">মেয়াদ শেষ</p></div>
+<div class="arr arr-r" aria-hidden="true"></div>
+<div class="card okc in" style="--i:5"><h3>Certified</h3><p class="t">অথবা Not certified</p></div>
+</div>
+<p class="lead">মাঝপথে চারভাবে বের হয়ে যেতে পারে:</p>
+<div class="grid4">
+<div class="card in" style="--i:6"><p class="chip adm">Admin</p><h3>Rejected</h3><p class="t">Shortlist হয়নি, কারণসহ</p></div>
+<div class="card in" style="--i:7"><p class="chip adm">Admin</p><h3>Waitlisted</h3><p class="t">আসন খালি হলে Selected</p></div>
+<div class="card in" style="--i:8"><p class="chip stu">Student</p><h3>Withdrawn</h3><p class="t">নির্বাচনের আগে নিজে প্রত্যাহার</p></div>
+<div class="card in" style="--i:9"><p class="chip adm">Admin</p><h3>Terminated</h3><p class="t">চলাকালীন শৃঙ্খলা ভঙ্গে বাতিল</p></div>
+</div>
+<aside>এক নজরে একটি আবেদনের পুরো জীবনচক্র। মূল পথ: Submitted থেকে Shortlisted, Selected, Active, Completed, আর শেষে Certified বা Not certified। মাঝপথে চারটি প্রস্থান আছে: Rejected, Waitlisted, Withdrawn আর Terminated। প্রতিটি অবস্থা বদলের ইতিহাস রাখা হয় — কে, কখন, কী নোট দিয়ে বদলেছেন। Active থেকে শুরু করে যেকোনো অবস্থায় পৌঁছালে সেই ব্যক্তি আর নতুন করে UGC ইন্টার্নশিপে আবেদন করতে পারেন না।</aside>
+</section>
+<section id="summary" class="alt">
+<div class="head">
+<p class="eyebrow">সারসংক্ষেপ</p>
+<h2>কে কোন ধাপে কী করে</h2>
+</div>
+<table class="t" style="font-size:24px">
+<tr class="h"><th style="width:19%">ধাপ</th><th style="width:29%">Student / Intern</th><th style="width:29%">Admin</th><th>Mentor</th></tr>
+<tr><td>১ · অ্যাকাউন্ট</td><td>নিজে রেজিস্ট্রেশন, লগইন</td><td>ইউজার তৈরি, রোল ঠিক করা</td><td>—</td></tr>
+<tr class="b"><td>২ · ডকুমেন্ট</td><td>প্রোফাইল ও ডকুমেন্ট আপলোড</td><td>Verify / Reject</td><td>—</td></tr>
+<tr><td>৩ · নির্বাচন</td><td>আবেদন, পরীক্ষা, প্রত্যাহার</td><td>ব্যাচ, Shortlist, নম্বর, Selected, পদায়ন</td><td>ইন্টার্ন তালিকায় পায়</td></tr>
+<tr class="b"><td>৪ · হাজিরা</td><td>Check-in / out, ছুটির আবেদন</td><td>ছুটি-লোকেশন সেটআপ, বদলী, বাতিল</td><td>ছুটির সিদ্ধান্ত, অনুপস্থিতি চিহ্নিত</td></tr>
+<tr><td>৫ · ভাতা</td><td>মাসিক প্রতিবেদন, স্লিপ দেখা</td><td>পরিশোধ ও স্লিপ</td><td>মাসিক মূল্যায়ন, কর্তন</td></tr>
+<tr class="b"><td>৬ · সনদ</td><td>চূড়ান্ত প্রতিবেদন, সনদ দেখা</td><td>Completed, Issue outcome</td><td>প্রতিবেদন গ্রহণ, চূড়ান্ত মূল্যায়ন</td></tr>
+</table>
+<p class="note">সব নিয়ম সার্ভারে যাচাই হয়; পর্দা শুধু সেই কাজগুলো দেখায় যার অনুমতি রোলের আছে।</p>
+<aside>শেষ স্লাইডে পুরো প্রক্রিয়াটা এক টেবিলে: কোন ধাপে কোন রোল কী করে। প্রশ্নোত্তরের সময় এই স্লাইডে ফিরে আসা যায়। মনে রাখার মতো একটা কথা: নীতিমালার সব সংখ্যা — আসন, ভাতা, ৮০% উপস্থিতি, ১৫ কর্মদিবস, গ্রেডের সীমা — ডেটাবেসে আছে, তাই ইউজিসি সিদ্ধান্ত বদলালে কোড বদলাতে হয় না।</aside>
+</section>
+</div>
+<div id="notes"></div>
+<div id="bar">
+<button id="prev" type="button">◀ আগের</button>
+<span id="count"></span>
+<button id="next" type="button">পরের ▶</button>
+<button id="note" type="button">Notes (N)</button>
+<button id="full" type="button">Fullscreen (F)</button>
+<button id="print" type="button">PDF / Print</button>
+</div>
+<script>
+const slides = [...document.querySelectorAll('#stage > section')];
+const stage = document.getElementById('stage');
+const counter = document.getElementById('count');
+const notes = document.getElementById('notes');
+let i = 0;
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = 'scale(' + s + ') translate(-50%, -50%)';
+}
+function show(n) {
+  i = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((el, k) => el.classList.toggle('active', k === i));
+  counter.textContent = (i + 1) + ' / ' + slides.length;
+  const aside = slides[i].querySelector('aside');
+  notes.textContent = aside ? aside.textContent : '';
+  history.replaceState(null, '', '#' + (i + 1));
+}
+addEventListener('resize', fit);
+addEventListener('keydown', (e) => {
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(slides.length - 1);
+  else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  else if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('show-notes');
+});
+document.getElementById('prev').onclick = () => show(i - 1);
+document.getElementById('next').onclick = () => show(i + 1);
+document.getElementById('full').onclick = () => document.documentElement.requestFullscreen();
+document.getElementById('note').onclick = () => document.body.classList.toggle('show-notes');
+document.getElementById('print').onclick = () => print();
+fit();
+show(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+</script>
+</body>
+</html>

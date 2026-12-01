@@ -21,6 +21,7 @@ import {
   Tabs,
   Textarea,
 } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { LuxuryLoader } from "@/components/brand/LuxuryLoader";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api } from "@/lib/api";
@@ -172,7 +173,7 @@ function ScheduleTab({ d, me, onChange }) {
 
   return (
     <div className="space-y-5">
-      <Card title="Topics (cl.13)" description="Each topic has 8 hours; assessments cover two topics a month.">
+      <Card title="Topics" clause="cl.13" clauseNote="The six training topics, 8 hours each." description="Each topic has 8 hours; assessments cover two topics a month.">
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {d.topics.map((t) => (
             <div key={t.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
@@ -257,7 +258,7 @@ function ScheduleTab({ d, me, onChange }) {
               placeholder="Choose a trainer"
               onChange={(e) => setEditing((x) => ({ ...x, form: { ...x.form, trainerId: e.target.value } }))}
               options={d.trainers.map((t) => ({ value: String(t.userId), label: `${t.name}${t.canTrain ? "" : " — ToT pending"}` }))}
-              hint="Approved trainers of this university. A trainer without the ToT cannot take sessions (cl.12 খ)."
+              hint={<>Approved trainers of this university. A trainer without the ToT cannot take sessions. <ClauseInfo scheme="softskill" clause="cl.12 খ" /></>}
             />
             <div className="grid gap-4 sm:grid-cols-3">
               <Input label="Date" type="date" value={editing.form.date} onChange={(e) => setEditing((x) => ({ ...x, form: { ...x.form, date: e.target.value } }))} />
@@ -278,7 +279,7 @@ function ScheduleTab({ d, me, onChange }) {
         ) : null}
       </Modal>
 
-      <Modal open={Boolean(sheet)} onClose={() => setSheet(null)} title="Attendance" description={sheet ? `${sheet.session.topic}, ${formatDate(sheet.session.date)} — arrival and departure (cl.11 চ)` : ""} size="lg">
+      <Modal open={Boolean(sheet)} onClose={() => setSheet(null)} title="Attendance" description={sheet ? <>{sheet.session.topic}, {formatDate(sheet.session.date)} — arrival and departure <ClauseInfo scheme="softskill" clause="cl.11 চ" /></> : ""} size="lg">
         {sheet ? (
           <div className="space-y-4">
             {active.length ? (
@@ -347,7 +348,7 @@ function TraineesTab({ d, policy, onChange }) {
   };
 
   return (
-    <Card title="Trainees" description={`Attendance needs ${policy.minAttendancePct}% (cl.11 ছ). Learning reports are due by ${formatDate(d.reportDeadline)} (cl.11 ঝ).`}>
+    <Card title="Trainees" description={<>Attendance needs {policy.minAttendancePct}% <ClauseInfo scheme="softskill" clause="cl.11 ছ" />. Learning reports are due by {formatDate(d.reportDeadline)} <ClauseInfo scheme="softskill" clause="cl.11 ঝ" />.</>}>
       <DataTable
         emptyMessage="No trainee selected for this university group yet."
         rows={d.trainees}
@@ -418,7 +419,7 @@ function LeaveTab({ d, onChange }) {
     if (next) onChange(next);
   };
   return (
-    <Card title="Leave requests" description="Trainees ask through the coordinator, for health or another acceptable reason (cl.11 ছ).">
+    <Card title="Leave requests" clause="cl.11 ছ" clauseNote="Absence only for health or another acceptable reason." description="Trainees ask through the coordinator, for health or another acceptable reason.">
       <DataTable
         emptyMessage="No leave requests."
         rows={d.leaveRequests}
@@ -498,8 +499,10 @@ function AssessmentsTab({ d, onChange }) {
 
   return (
     <Card
-      title="Monthly assessments (cl.14)"
-      description="One at the end of each month on that month's two topics. A passed month earns that month's stipend (cl.10)."
+      title="Monthly assessments"
+      clause="cl.14"
+      clauseNote="One assessment at the end of each month, on that month's two topics."
+      description={<>{"One at the end of each month on that month's two topics. A passed month earns that month's stipend"} <ClauseInfo scheme="softskill" clause="cl.10" />.</>}
       aside={
         d.access.enterMarks && missing.length ? (
           <Button size="sm" onClick={() => (setError(""), setCreating({ no: String(missing[0]), date: today() }))}>
@@ -566,7 +569,7 @@ function AssessmentsTab({ d, onChange }) {
                 );
               })}
             </ul>
-            <p className="text-xs text-secondary">Unfair means counts as failed (cl.11 জ). A month already paid cannot change.</p>
+            <p className="text-xs text-secondary">Unfair means counts as failed <ClauseInfo scheme="softskill" clause="cl.11 জ" />. A month already paid cannot change.</p>
             <ErrorText>{error}</ErrorText>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setEntering(null)}>
@@ -603,8 +606,10 @@ function FinalReportTab({ d, policy, onChange }) {
 
   return (
     <Card
-      title="Final evaluation report (cl.14 ঙ)"
-      description="After the batch ends, the university evaluates the trainees' work and sends its recommendations. Certificates follow it (cl.15)."
+      title="Final evaluation report"
+      clause="cl.14 ঙ"
+      clauseNote="The university evaluates the trainees' work and sends its recommendations."
+      description={<>{"After the batch ends, the university evaluates the trainees' work and sends its recommendations. Certificates follow it"} <ClauseInfo scheme="softskill" clause="cl.15" />.</>}
       aside={d.finalReportAt ? <Badge tone="green">Sent {formatDate(d.finalReportAt)}</Badge> : null}
     >
       {d.access.coordinate ? (
@@ -640,7 +645,9 @@ function MonitoringTab({ d, me, onReported }) {
   const visits = d.visits || [];
   return (
     <Card
-      title="Monitoring visits (cl.14 ঘ)"
+      title="Monitoring visits"
+      clause="cl.14 ঘ"
+      clauseNote="Commission officers and experts visit and report on the university group."
       description="Commission officers and academia/industry experts visit the university group. Their findings and recommendations come back here."
     >
       {visits.length ? (

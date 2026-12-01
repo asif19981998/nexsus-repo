@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { Badge, Button, DataTable, DropdownMenu, ErrorState, IconButton, Input, Modal, Select, Textarea } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api, qs } from "@/lib/api";
@@ -36,7 +37,7 @@ export const STATUS = {
 /** The stage tabs above the list, in the order an application moves through them. */
 const STAGES = [
   { key: "new", label: "New", statuses: ["Submitted"], hint: "Check each applicant's documents and eligibility, then shortlist or reject." },
-  { key: "shortlisted", label: "Shortlisted", statuses: ["Shortlisted"], hint: "Record the selection test (cl.9), then select or move to the waitlist." },
+  { key: "shortlisted", label: "Shortlisted", statuses: ["Shortlisted"], hint: <>Record the selection test <ClauseInfo scheme="internship" clause="cl.9" />, then select or move to the waitlist.</> },
   { key: "waitlist", label: "Waitlist", statuses: ["Waitlisted"], hint: "Select someone from here when a seat frees up." },
   {
     key: "selected",
@@ -324,7 +325,7 @@ export function ApplicationsTab() {
         open={modal?.type === "exam"}
         onClose={closeModal}
         title="Record selection test"
-        description={modal ? `${modal.app.student.name} (cl.9: written, oral or online)` : ""}
+        description={modal ? <>{modal.app.student.name}: written, oral or online <ClauseInfo scheme="internship" clause="cl.9" note="Selection is by a written, oral or online test." /></> : ""}
       >
         <div className="space-y-4">
           <Select label="Mode" value={form.mode} onChange={set("mode")} options={examModes} />
@@ -390,13 +391,13 @@ export function ApplicationsTab() {
               type="number"
               value={form.months}
               onChange={set("months")}
-              hint={`${policy.minMonths}–${policy.maxMonths}, not renewable (cl.8)`}
+              hint={<>{policy.minMonths}–{policy.maxMonths}, not renewable <ClauseInfo scheme="internship" clause="cl.8" /></>}
             />
           </div>
           {mentors.data && !deptMentors.length ? (
             <p className="text-xs text-secondary">No mentor is registered in this department, so all mentors are listed. Create one under Users.</p>
           ) : null}
-          <Textarea label="Work plan (cl.13)" value={form.tasks || ""} onChange={set("tasks")} rows={3} hint="Match the intern's education and background." />
+          <Textarea label={<>Work plan <ClauseInfo scheme="internship" clause="cl.13" note="The intern's tasks, matched to their education and background." /></>} value={form.tasks || ""} onChange={set("tasks")} rows={3} hint="Match the intern's education and background." />
           {error ? (
             <p role="alert" className="text-sm text-danger">
               {error}

@@ -8,6 +8,7 @@ import { HONORARIUM_KIND, SP } from "@/lib/softskillPermissions";
 import { formatCurrency } from "@/lib/formatters";
 import { Card, ErrorText } from "../../_components/ui";
 import { HonorariumTable, honorariumTotals } from "../../_components/oversight";
+import { PayModal } from "@/components/domain/Payout";
 
 /**
  * cl.17: honoraria of trainers (per session held), coordinators (per university group, after the final report) and monitors
@@ -20,10 +21,22 @@ export function HonorariumTab() {
   const [status, setStatus] = useState("all");
   const [kind, setKind] = useState("all");
   const list = useApiQuery(`/softskill/honoraria${qs({ batchId, status, kind })}`);
-  const { run, busy } = useAction();
+  const [paying, setPaying] = useState(null);
 
-  const pay = async (h) => {
-    if (await run(() => api.post(`/softskill/honoraria/${h.kind}/${h.sourceId}/pay`), `Paid ${formatCurrency(h.amount)} to ${h.person.name}`)) list.reload();
+  const pay = (h) =>
+    setPaying({
+      row: h,
+      payeeId: h.person.id,
+      payeeName: h.person.name,
+      amount: h.amount,
+      title: `${HONORARIUM_KIND[h.kind] || h.kind} · ${h.university} · ${h.batchCode}`,
+      okMessage: `Paid ${formatCurrency(h.amount)} to ${h.person.name}`,
+    });
+  // Through the pay modal, which shows the person's account and throws on failure.
+  const submit = async (h, form) => {
+    const res = await api.upload(`/softskill/honoraria/${h.kind}/${h.sourceId}/pay`, form);
+    list.reload();
+    return res;
   };
 
   if (list.error) return <ErrorState title="Could not load honoraria" description={list.error.message} action={<Button onClick={list.reload}>Try again</Button>} />;
@@ -53,8 +66,9 @@ export function HonorariumTab() {
             options={[{ value: "all", label: "All" }, ...Object.entries(HONORARIUM_KIND).map(([value, label]) => ({ value, label }))]}
           />
         </div>
-        <HonorariumTable rows={list.data} onPay={can(SP.honorariumPay) ? pay : null} busy={busy} emptyMessage={list.data ? "Nothing here." : "Loading…"} />
+        <HonorariumTable rows={list.data} onPay={can(SP.honorariumPay) ? pay : null} emptyMessage={list.data ? "Nothing here." : "Loading…"} />
       </Card>
+      <PayModal target={paying} onClose={() => setPaying(null)} onSubmit={(form) => submit(paying.row, form)} />
     </div>
   );
 }
@@ -89,7 +103,7 @@ function RatesCard({ onSaved }) {
   };
 
   return (
-    <Card title="Rates (BDT)" description="From the government's notices (cl.17). A rate of 0 means not set; nothing is paid at 0. Already-paid amounts do not change.">
+    <Card title="Rates (BDT)" clause="cl.17" clauseNote="Honoraria for trainers, coordinators and monitors." description="From the government's notices. A rate of 0 means not set; nothing is paid at 0. Already-paid amounts do not change.">
       {f ? (
         <div className="space-y-3">
           <div className="grid gap-4 sm:grid-cols-3">

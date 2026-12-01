@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { renderClauses } from "./clauseText";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FULL = [
@@ -152,12 +153,12 @@ export function MonthInput({
       ) : null}
       {hint && !error ? (
         <p id={`${inputId}-hint`} className="text-xs text-secondary">
-          {hint}
+          {renderClauses(hint)}
         </p>
       ) : null}
       {error ? (
         <p id={`${inputId}-error`} className="text-xs text-danger">
-          {error}
+          {renderClauses(error)}
         </p>
       ) : null}
     </div>

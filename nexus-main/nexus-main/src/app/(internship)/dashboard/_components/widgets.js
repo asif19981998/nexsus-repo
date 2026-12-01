@@ -19,6 +19,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Badge, Progress, SectionHeader, StatCard, buttonClass } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate, formatRelative, truncate } from "@/lib/formatters";
 import { HONORARIUM_TONE, TRAINER_TONE, VISIT_TONE } from "@/lib/softskillPermissions";
@@ -189,7 +190,7 @@ export function InternshipStaff({ data, policy, manageHref }) {
           <BarList rows={data.funnel} empty="No applications yet." />
         </Panel>
         {data.atRisk.length ? (
-          <Panel title="Attendance below minimum" description={`Interns under ${policy.minAttendancePct}% (cl.11 ঞ)`} href="/internship/attendance" linkLabel="Attendance">
+          <Panel title={<>Attendance below minimum <ClauseInfo scheme="internship" clause="cl.11 ঞ" note="The minimum attendance an intern needs." /></>} description={`Interns under ${policy.minAttendancePct}%`} href="/internship/attendance" linkLabel="Attendance">
             <ScrollList count={data.atRisk.length} limit={5} height="max-h-56">
             <ul className="space-y-2.5">
               {data.atRisk.map((r) => (
@@ -370,7 +371,7 @@ export function HonorariumSummary({ rows }) {
   const sum = (status) => rows.filter((r) => r.status === status).reduce((n, r) => n + r.amount, 0);
   const rateMissing = rows.filter((r) => r.status === "Rate not set").length;
   return (
-    <Panel title="My honorarium" description="Sessions, coordination and visits (cl.17)">
+    <Panel title={<>My honorarium <ClauseInfo scheme="softskill" clause="cl.17" note="Honoraria for trainers, coordinators and monitors." /></>} description="Sessions, coordination and visits">
       <dl className="grid grid-cols-2 gap-2">
         <Fact label="Due">{formatCurrency(sum("Due"))}</Fact>
         <Fact label="Paid">{formatCurrency(sum("Paid"))}</Fact>

@@ -77,7 +77,7 @@ public sealed record BillView(
     string Status, bool IsLast, string? WithheldReason,
     string? Report, DateTime? SubmittedAt,
     int? Score, string? EvaluationNote, string? EvaluatedBy, DateTime? EvaluatedAt,
-    DateTime? PaidAt, string? PaidBy, string? SlipNumber);
+    DateTime? PaidAt, string? PaidBy, string? SlipNumber, PaymentInfo? Payment = null);
 
 /// <summary>Monthly allowance statuses, in the order a month moves through them (cl.10).</summary>
 public static class BillStatus
@@ -376,7 +376,8 @@ public static partial class InternshipRules
                 isLast && !reportOk && record?.PaidAt is null ? "Last month is released only after the final report is accepted (cl.11 ট)." : null,
                 record?.Report, record?.SubmittedAt,
                 record?.Score, record?.EvaluationNote, record?.EvaluatedByName, record?.EvaluatedAt,
-                record?.PaidAt, record?.PaidByName, record?.SlipNumber);
+                record?.PaidAt, record?.PaidByName, record?.SlipNumber,
+                PayoutRules.Info(record, PayoutRules.BillProofUrl(it.ApplicationId, key)));
         }).ToList();
     }
 

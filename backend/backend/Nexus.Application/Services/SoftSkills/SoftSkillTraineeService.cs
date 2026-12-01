@@ -5,6 +5,8 @@ using Nexus.Application.Dtos.SoftSkills;
 using Nexus.Application.Rules;
 using Nexus.Application.Security;
 using Nexus.Application.Services.Common;
+using Nexus.Application.Services.Users;
+using Nexus.Application.Dtos.Users;
 using Nexus.BuildingBlocks.Exceptions;
 using Nexus.Domain.Entities.SoftSkills;
 using Nexus.Domain.Enums;
@@ -26,7 +28,7 @@ public interface ISoftSkillTraineeService
 public interface ISoftSkillStipendService
 {
     Task<List<StipendRowDto>> ListAsync(long? batchId, string? status);
-    Task<StipendRowDto> PayAsync(long traineeId, int no);
+    Task<StipendRowDto> PayAsync(long traineeId, int no, PaymentRequest payment);
     Task<StipendRowDto> WithholdAsync(long traineeId, int no, ReasonRequest request);
     Task<StipendRowDto> ReleaseAsync(long traineeId, int no);
     Task<SoftSkillOverviewDto> GetOverviewAsync();
@@ -112,23 +114,28 @@ public sealed class SoftSkillTraineeService(
 }
 
 public sealed class SoftSkillStipendService(
-    IUnitOfWork uow, ISoftSkillSetupService setup, ICurrentUserService me, IClock clock, IAuditService audit, INotificationService notify)
+    IUnitOfWork uow, ISoftSkillSetupService setup, ICurrentUserService me, IClock clock, IAuditService audit, INotificationService notify,
+    IPayoutService payouts)
     : ISoftSkillStipendService
 {
     public async Task<List<StipendRowDto>> ListAsync(long? batchId, string? status)
     {
         var policy = (await setup.GetSnapshotAsync()).Policy;
-        var rows = (await uow.SoftSkillTrainees.ListAsync(batchId, null))
+        var trainees = (await uow.SoftSkillTrainees.ListAsync(batchId, null))
             .Where(t => SoftSkillRules.TraineeStatuses.Contains(t.Application.Status) && t.Application.Status != ApplicationStatus.Selected)
-            .SelectMany(t => SoftSkillRules.Stipends(t, t.UniversityGroup, policy).Select(v => Row(t, v)));
+            .ToList();
+        var payout = await payouts.MaskedForAsync(trainees.Select(t => t.Application.StudentId));
+        var rows = trainees.SelectMany(t => SoftSkillRules.Stipends(t, t.UniversityGroup, policy)
+            .Select(v => Row(t, v, payout.GetValueOrDefault(t.Application.StudentId))));
         if (!string.IsNullOrWhiteSpace(status) && status != "all") rows = rows.Where(r => string.Equals(r.Status, status, StringComparison.OrdinalIgnoreCase));
         return rows.OrderBy(r => r.BatchCode).ThenBy(r => r.University).ThenBy(r => r.Student).ThenBy(r => r.No).ToList();
     }
 
-    public async Task<StipendRowDto> PayAsync(long traineeId, int no)
+    public async Task<StipendRowDto> PayAsync(long traineeId, int no, PaymentRequest payment)
     {
         var (t, view, policy) = await LoadAsync(traineeId, no);
         if (view.Status != StipendStatus.ReadyToPay) throw new BadRequestException($"This stipend is \"{view.Status}\", not ready to pay.");
+        var (account, reference, proof) = await payouts.PrepareAsync(t.Application.StudentId, t.Application.Student.FullName, payment);
         var row = RowFor(t, no);
         row.WithheldReason = null;
         row.WithheldAt = null;
@@ -138,9 +145,20 @@ public sealed class SoftSkillStipendService(
         row.PaidByName = me.FullName;
         row.PaidAmount = (int)policy.MonthlyStipend;
         row.SlipNumber = SoftSkillStipend.SlipNumberFor(t.UniversityGroup.Batch.Year, t.Id, no);
-        await audit.LogAsync("softskill.stipend.pay", "SoftSkillTrainee", t.Id, $"Month {no}: {row.PaidAmount} BDT, slip {row.SlipNumber}");
-        await notify.NotifyAsync(t.Application.StudentId, "Stipend paid", $"Your month {no} stipend of {row.PaidAmount:N0} BDT is paid. Slip {row.SlipNumber}.", Links.SoftSkillStudent);
-        await uow.SaveChangesAsync();
+        PayoutRules.Apply(row, account, reference, proof);
+        await audit.LogAsync("softskill.stipend.pay", "SoftSkillTrainee", t.Id,
+            $"Month {no}: {row.PaidAmount} BDT, slip {row.SlipNumber}, to {row.PaidTo}, ref {reference}{(proof is null ? "" : ", receipt attached")}");
+        await notify.NotifyAsync(t.Application.StudentId, "Stipend paid",
+            $"Your month {no} stipend of {row.PaidAmount:N0} BDT is paid to {row.PaidToMasked}, reference {reference}. Slip {row.SlipNumber}.", Links.SoftSkillStudent);
+        try
+        {
+            await uow.SaveChangesAsync();
+        }
+        catch
+        {
+            payouts.Discard(proof);
+            throw;
+        }
         return await RowAsync(traineeId, no);
     }
 
@@ -201,9 +219,9 @@ public sealed class SoftSkillStipendService(
 
     // ---------- helpers ----------
 
-    private static StipendRowDto Row(SoftSkillTrainee t, SoftSkillStipendView v) =>
+    private static StipendRowDto Row(SoftSkillTrainee t, SoftSkillStipendView v, string? payoutTo) =>
         new(t.Id, t.Application.Student.FullName, t.UniversityGroup.University.Name, t.UniversityGroup.Batch.Code, v.No, v.Status, v.Amount, v.Reason,
-            v.Marks, v.MaxMarks, v.MonthAttendancePct, v.PaidAt, v.PaidBy, v.SlipNumber);
+            v.Marks, v.MaxMarks, v.MonthAttendancePct, v.PaidAt, v.PaidBy, v.SlipNumber, t.Application.StudentId, payoutTo, v.Payment);
 
     private static SoftSkillStipend RowFor(SoftSkillTrainee t, int no)
     {
@@ -229,6 +247,7 @@ public sealed class SoftSkillStipendService(
     {
         var t = await uow.SoftSkillTrainees.GetDetailAsync(traineeId) ?? throw new NotFoundException("Trainee", traineeId);
         var policy = (await setup.GetSnapshotAsync()).Policy;
-        return Row(t, SoftSkillRules.Stipends(t, t.UniversityGroup, policy).First(v => v.No == no));
+        var payout = await payouts.MaskedForAsync([t.Application.StudentId]);
+        return Row(t, SoftSkillRules.Stipends(t, t.UniversityGroup, policy).First(v => v.No == no), payout.GetValueOrDefault(t.Application.StudentId));
     }
 }

@@ -7,6 +7,7 @@ import { useAction, useApiQuery } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/cn";
+import { renderClauses } from "@/components/ui/clauseText";
 
 export default function NotificationsPage() {
   const { data, error, reload } = useApiQuery("/notifications");
@@ -50,7 +51,7 @@ export default function NotificationsPage() {
           <li key={n.id} className={cn("card-surface flex flex-wrap items-start justify-between gap-3 p-4", !n.isRead && "border-l-4 border-l-ocean")}>
             <div className="min-w-0">
               <p className={cn("text-sm", !n.isRead && "font-semibold")}>{n.title}</p>
-              {n.body ? <p className="text-sm text-secondary">{n.body}</p> : null}
+              {n.body ? <p className="text-sm text-secondary">{renderClauses(n.body)}</p> : null}
               <p className="mt-1 text-xs text-secondary">{formatDate(n.createdAt, "dd MMM yyyy, HH:mm")}</p>
             </div>
             <div className="flex gap-2">

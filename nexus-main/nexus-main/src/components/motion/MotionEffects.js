@@ -13,6 +13,14 @@ function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+/**
+ * True once React has hydrated (or client-rendered) this node. Pages behind a Suspense boundary (loading.js)
+ * hydrate after this root-level effect runs; touching their server HTML first causes a hydration mismatch.
+ */
+function isHydrated(el) {
+  return Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
+}
+
 function finishReveal(el) {
   el.classList.remove("reveal-in");
   el.style.transitionDelay = "";
@@ -46,10 +54,18 @@ function useScrollReveal(pathname) {
       { rootMargin: "0px 0px -6% 0px", threshold: 0.01 },
     );
 
+    let retry = 0;
+    let retries = 0;
     const scan = () => {
       const fold = window.innerHeight;
+      let waiting = false;
       root.querySelectorAll(REVEAL_SELECTOR).forEach((el) => {
         if (el.dataset.revealState) return;
+        // Still dehydrated server HTML: leave it alone until React owns it.
+        if (!isHydrated(el)) {
+          waiting = true;
+          return;
+        }
         // Cards inside a section that is still waiting to fade in ride along with it.
         if (el.parentElement?.closest("[data-reveal-state='pending'], [data-no-reveal]")) {
           el.dataset.revealState = "skip";
@@ -68,6 +84,14 @@ function useScrollReveal(pathname) {
         el.classList.add("reveal-pending");
         io.observe(el);
       });
+      // Hydration mutates no DOM, so the MutationObserver won't fire for it: poll briefly instead.
+      clearTimeout(retry);
+      if (waiting && retries < 50) {
+        retries += 1;
+        retry = setTimeout(scan, 120);
+      } else if (!waiting) {
+        retries = 0;
+      }
     };
 
     let frame = 0;
@@ -82,6 +106,7 @@ function useScrollReveal(pathname) {
 
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(retry);
       mo.disconnect();
       io.disconnect();
       // Never leave content hidden if the page changes mid-animation.

@@ -190,6 +190,7 @@ public class SoftSkillStipendConfiguration : IEntityTypeConfiguration<SoftSkillS
     public void Configure(EntityTypeBuilder<SoftSkillStipend> b)
     {
         b.ToTable("SoftSkillStipends");
+        b.ConfigurePaymentRecord();
         b.Property(x => x.PaidByName).HasMaxLength(150);
         b.Property(x => x.SlipNumber).HasMaxLength(50);
         b.Property(x => x.WithheldReason).HasMaxLength(SoftSkillStipend.MaxReasonLength);
@@ -234,6 +235,7 @@ public class SoftSkillHonorariumConfiguration : IEntityTypeConfiguration<SoftSki
     public void Configure(EntityTypeBuilder<SoftSkillHonorarium> b)
     {
         b.ToTable("SoftSkillHonoraria");
+        b.ConfigurePaymentRecord();
         b.Property(x => x.PaidByName).HasMaxLength(150);
         b.Property(x => x.SlipNumber).HasMaxLength(50).IsRequired();
         b.Property(x => x.Note).HasMaxLength(SoftSkillHonorarium.MaxNoteLength);

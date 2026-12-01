@@ -117,7 +117,8 @@ public sealed record InternListItemDto(
 public sealed record BillRowDto(
     long ApplicationId, string StudentName, string Department, string? Mentor, string Month, int PeriodDays, int Gross, int? Deduction, int? DeductDays,
     int? Net, MonthAttendance Attendance, IReadOnlyList<RegisterDay> Register, MonthlyScores? Scores, string Status, string? WithheldReason,
-    int? Score, string? EvaluatedBy, DateTime? PaidAt, string? PaidBy, string? SlipNumber);
+    int? Score, string? EvaluatedBy, DateTime? PaidAt, string? PaidBy, string? SlipNumber,
+    long PayeeId, string? PayoutTo, PaymentInfo? Payment);
 
 public sealed record OverviewActionDto(int Count, string Label, string Tab);
 public sealed record RiskDto(string Name, int Pct);

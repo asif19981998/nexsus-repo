@@ -280,9 +280,14 @@ public class SoftSkillStipendsController(ISoftSkillStipendService stipends) : Co
     public async Task<ActionResult<List<StipendRowDto>>> List([FromQuery] long? batchId, [FromQuery] string? status) =>
         Ok(await stipends.ListAsync(batchId, status));
 
+    /// <summary>Multipart: <c>transactionRef</c> and an optional <c>proof</c> receipt.</summary>
     [HttpPost("{traineeId:long}/{no:int}/pay")]
     [HasPermission(P.StipendPay)]
-    public async Task<ActionResult<StipendRowDto>> Pay(long traineeId, int no) => Ok(await stipends.PayAsync(traineeId, no));
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(PaymentForm.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PaymentForm.MaxRequestBytes)]
+    public async Task<ActionResult<StipendRowDto>> Pay(long traineeId, int no, [FromForm] string? transactionRef, IFormFile? proof) =>
+        Ok(await stipends.PayAsync(traineeId, no, PaymentForm.From(transactionRef, proof)));
 
     [HttpPost("{traineeId:long}/{no:int}/withhold")]
     [HasPermission(P.StipendPay)]
@@ -348,9 +353,14 @@ public class SoftSkillHonorariaController(ISoftSkillHonorariumService honoraria)
     [HasPermission(P.TrainerApply, P.MonitorVisit)]
     public async Task<ActionResult<List<HonorariumRowDto>>> Mine() => Ok(await honoraria.ListMineAsync());
 
+    /// <summary>Multipart: <c>transactionRef</c> and an optional <c>proof</c> receipt.</summary>
     [HttpPost("{kind}/{sourceId:long}/pay")]
     [HasPermission(P.HonorariumPay)]
-    public async Task<ActionResult<HonorariumRowDto>> Pay(string kind, long sourceId) => Ok(await honoraria.PayAsync(kind, sourceId));
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(PaymentForm.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PaymentForm.MaxRequestBytes)]
+    public async Task<ActionResult<HonorariumRowDto>> Pay(string kind, long sourceId, [FromForm] string? transactionRef, IFormFile? proof) =>
+        Ok(await honoraria.PayAsync(kind, sourceId, PaymentForm.From(transactionRef, proof)));
 
     [HttpGet("rates")]
     [HasPermission(P.HonorariumView, P.HonorariumRates)]

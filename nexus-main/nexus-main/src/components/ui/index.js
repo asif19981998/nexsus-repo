@@ -7,4 +7,6 @@ export { DropdownMenu, Combobox, Tooltip, FileUploader, MultiStepForm, Slider } 
 export { DateInput } from "./DatePicker";
 export { SearchSelect } from "./SearchSelect";
 export { MonthInput } from "./MonthPicker";
+export { ClauseInfo, RuleClause } from "./ClauseInfo";
+export { ClauseText, POLICIES, renderClauses, splitClauses, stripClauses } from "./clauseText";
 export { DataTable, FilterBar, StatCard, ChartCard, PageHeader, SectionHeader } from "./Data";

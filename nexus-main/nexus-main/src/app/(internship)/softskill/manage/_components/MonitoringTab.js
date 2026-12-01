@@ -8,6 +8,7 @@ import { api, qs } from "@/lib/api";
 import { formatDate } from "@/lib/formatters";
 import { Card, ErrorText, Pct } from "../../_components/ui";
 import { VisitCard } from "../../_components/oversight";
+import { renderClauses } from "@/components/ui/clauseText";
 
 /**
  * cl.14 (ঘ): every university group's health with what needs attention, and the monitoring visits — planned by the Commission,
@@ -95,7 +96,7 @@ export function MonitoringTab({ setup }) {
                 h.flags.length ? (
                   <ul className="list-disc space-y-0.5 pl-4 text-xs text-danger">
                     {h.flags.map((f) => (
-                      <li key={f}>{f}</li>
+                      <li key={f}>{renderClauses(f)}</li>
                     ))}
                   </ul>
                 ) : (

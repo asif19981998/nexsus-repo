@@ -24,3 +24,21 @@ export function useOpenDocument() {
   };
   return { open, busy };
 }
+
+/** Opens any private file the API streams at `path` (relative to /api/v1), e.g. a payment receipt. */
+export function useOpenFile() {
+  const { run, busy } = useAction();
+  const open = async (path) => {
+    const tab = window.open("", "_blank");
+    const blob = await run(() => api.download(path));
+    if (!blob) {
+      tab?.close();
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+  return { open, busy };
+}

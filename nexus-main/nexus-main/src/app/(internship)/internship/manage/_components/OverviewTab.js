@@ -2,6 +2,7 @@
 
 import { ClipboardList, Users, Armchair, UserCheck, TriangleAlert } from "lucide-react";
 import { Badge, Button, ErrorState, SectionHeader, StatCard } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
 import { useApiQuery, useSession } from "@/hooks/useApi";
 import { MANAGE_TABS, allowed } from "@/lib/internshipPermissions";
@@ -66,15 +67,18 @@ export function OverviewTab({ onGo }) {
           <SectionHeader title="Policy rules in force" description="Values from the InternshipPolicy table" />
           <dl className="space-y-2 text-sm">
             {[
-              ["Seats per batch", `${policy.batchSize} (cl.6 ক)`],
-              ["Batches per year", `${policy.maxBatchesPerYear} (cl.6 খ)`],
-              ["Duration", `${policy.minMonths}–${policy.maxMonths} months, no renewal (cl.8)`],
-              ["Allowance", `BDT ${Number(policy.monthlyAllowance).toLocaleString("en-BD")}/month, excl. VAT and tax (cl.10)`],
-              ["Attendance", `At least ${policy.minAttendancePct}% (cl.11 ঞ)`],
-              ["Final report", `${policy.reportWorkingDays} working days after end (cl.11 ট)`],
-            ].map(([k, v]) => (
+              ["Seats per batch", policy.batchSize, "cl.6 ক"],
+              ["Batches per year", policy.maxBatchesPerYear, "cl.6 খ"],
+              ["Duration", `${policy.minMonths}–${policy.maxMonths} months, no renewal`, "cl.8"],
+              ["Allowance", `BDT ${Number(policy.monthlyAllowance).toLocaleString("en-BD")}/month, excl. VAT and tax`, "cl.10"],
+              ["Attendance", `At least ${policy.minAttendancePct}%`, "cl.11 ঞ"],
+              ["Final report", `${policy.reportWorkingDays} working days after end`, "cl.11 ট"],
+            ].map(([k, v, clause]) => (
               <div key={k} className="flex justify-between gap-3">
-                <dt className="text-secondary">{k}</dt>
+                <dt className="flex items-center gap-1.5 text-secondary">
+                  {k}
+                  <ClauseInfo scheme="internship" clause={clause} />
+                </dt>
                 <dd className="text-right font-medium">{v}</dd>
               </div>
             ))}

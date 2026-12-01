@@ -96,7 +96,7 @@ public class SoftSkillAssessmentResult
 /// cl.10: one month's stipend. The row exists once the finance section has paid or withheld it; before that the
 /// status is worked out from the assessment and attendance. One per trainee and assessment (cl.10 ঘ).
 /// </summary>
-public class SoftSkillStipend
+public class SoftSkillStipend : IPaymentRecord
 {
     public const int MaxReasonLength = 500;
 
@@ -110,6 +110,14 @@ public class SoftSkillStipend
     public string? PaidByName { get; set; }
     public int? PaidAmount { get; set; }
     public string? SlipNumber { get; set; }
+
+    public string? PaidVia { get; set; }
+    public string? PaidTo { get; set; }
+    public string? PaidToMasked { get; set; }
+    public string? TransactionRef { get; set; }
+    public string? ProofStoredName { get; set; }
+    public string? ProofFileName { get; set; }
+    public string? ProofContentType { get; set; }
 
     /// <summary>cl.10 (খ): withheld after checking attendance, conduct or discipline.</summary>
     public string? WithheldReason { get; set; }

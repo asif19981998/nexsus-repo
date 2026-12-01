@@ -314,7 +314,7 @@ public sealed class SoftSkillBatchService(
         if (needs.Count == 0) return;
         if (string.IsNullOrWhiteSpace(reason)) throw new BadRequestException(needs[0], "needs_override", needs);
         if (!await permissions.HasAsync(Permissions.SoftSkill.BatchOverride))
-            throw new ForbiddenException("You do not have permission to override the cl.6 limits.");
+            throw new ForbiddenException("You do not have permission to override the seat and batch limits (cl.6).");
     }
 
     private async Task<SoftSkillBatchDto> DtoAsync(long batchId)

@@ -14,7 +14,7 @@ import {
   Users,
   UserRound,
 } from "lucide-react";
-import { SP, SS_MANAGE_PERMS } from "@/lib/softskillPermissions";
+import { SP, SS_MANAGE_PERMS, SS_MANAGE_TABS } from "@/lib/softskillPermissions";
 
 export const P = {
   programmeView: "internship.programme.view",
@@ -62,6 +62,16 @@ export const MANAGE_TABS = [
 ];
 
 /**
+ * Sub-entries for a tabbed admin page: one per tab except the overview, which the parent entry opens.
+ * A tab whose rows open their own pages (…/manage/batches/42) also matches those pages.
+ */
+function tabChildren(base, tabs) {
+  return tabs
+    .filter((t) => t.value !== "overview")
+    .map((t) => ({ href: `${base}?tab=${t.value}`, tab: t.value, match: [`${base}/${t.value}`], label: t.label, perm: t.perm }));
+}
+
+/**
  * Sidebar, in sections: programmes (untitled) for applicants, "Administration" for staff, then a rule (`divider`)
  * before the person's own pages.
  * "My profile" belongs to the person, not to a module, so every signed-in user has it (perm null); its documents are a
@@ -100,8 +110,17 @@ export const NAV_SECTIONS = [
         label: "UGC Internship",
         icon: ClipboardList,
         perm: MANAGE_TABS.flatMap((t) => (Array.isArray(t.perm) ? t.perm : [t.perm])),
+        tabs: MANAGE_TABS,
+        children: tabChildren("/internship/manage", MANAGE_TABS),
       },
-      { href: "/softskill/manage", label: "Soft Skill Training", icon: Sparkles, perm: SS_MANAGE_PERMS },
+      {
+        href: "/softskill/manage",
+        label: "Soft Skill Training",
+        icon: Sparkles,
+        perm: SS_MANAGE_PERMS,
+        tabs: SS_MANAGE_TABS,
+        children: tabChildren("/softskill/manage", SS_MANAGE_TABS),
+      },
       // Experts the Commission engages (cl.14 ঘ): their visits and reports.
       { href: "/softskill/monitoring", label: "Monitoring visits", icon: Eye, perm: SP.monitorVisit },
       // Interns' attendance, so it sits with the programme screens it belongs to.
@@ -152,6 +171,16 @@ const under = (pathname, href) => pathname === href || !!pathname?.startsWith(hr
 /** Whether a sidebar entry is the one for this path. */
 export function isActive(item, pathname) {
   return (item.match || [item.href]).some((h) => under(pathname, h));
+}
+
+/**
+ * Whether a sub-entry (one tab of an admin page) is the one for this path. On the tabbed page itself the open tab
+ * decides; `currentTab` is the tab the page shows, already resolved to its default when the URL names none.
+ */
+export function isChildActive(child, pathname, currentTab) {
+  const base = child.href.split("?")[0];
+  if (pathname === base) return child.tab === currentTab;
+  return child.match.some((h) => under(pathname, h));
 }
 
 /** The page header title: account pages name themselves, module and staff pages say "UGC Internship". */

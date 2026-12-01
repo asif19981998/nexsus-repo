@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Circle, GraduationCap, Lock, ShieldAlert, ShieldCheck, Star } from "lucide-react";
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, Modal, RadioGroup, SearchSelect, Select } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { LuxuryLoader } from "@/components/brand/LuxuryLoader";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api } from "@/lib/api";
@@ -11,6 +12,8 @@ import { P, isApplicant, isTrainer, roleLabel } from "@/lib/internshipPermission
 import { SP, TRAINER_TONE } from "@/lib/softskillPermissions";
 import { formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/cn";
+import { renderClauses } from "@/components/ui/clauseText";
+import { PayoutAccountSection } from "@/components/domain/Payout";
 
 const LEVELS = [
   { value: "Ssc", label: "SSC or equivalent" },
@@ -99,8 +102,8 @@ export default function MyProfilePage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Section
-            title="Education"
-            description="Add each level you studied. Mark your bachelor's degree or higher as the main line: the UGC Internship's cl.7 check reads it."
+            title={<>Education <ClauseInfo scheme="internship" clause="cl.7" note="The UGC Internship's eligibility check reads your main education line." /></>}
+            description="Add each level you studied. Mark your bachelor's degree or higher as the main line: the UGC Internship's eligibility check reads it."
             aside={
               <Button size="sm" onClick={() => setEditing({ form: { ...EMPTY, isMain: !main } })}>
                 Add education
@@ -205,6 +208,8 @@ export default function MyProfilePage() {
             </Section>
           ) : null}
 
+          {student ? <PayoutAccountSection Section={Section} /> : null}
+
           {student && can([P.programmeView, P.selfView, SP.programmeView, SP.selfView]) ? (
             <Link href="/programmes" className="block text-center text-sm font-medium text-nexus-700 hover:underline dark:text-nexus-300">
               Check which programmes you qualify for →
@@ -242,9 +247,11 @@ export default function MyProfilePage() {
 
 /** Staff do not apply to programmes: their profile is the account alone, with no education, identity or documents. */
 function StaffProfile({ p }) {
-  const { user } = useSession();
+  const { user, can } = useSession();
+  // Coordinators and monitors are paid honoraria (Soft Skill cl.17), so they need somewhere to be paid.
+  const paid = can([SP.universityGroupCoordinate, SP.monitorVisit]);
   return (
-    <div className="max-w-xl">
+    <div className="max-w-xl space-y-4">
       <Section title="Account" description="Set by the administrator. Ask them if something here is wrong.">
         <dl className="grid gap-3 sm:grid-cols-2">
           <Fact label="Full name">{p.fullName}</Fact>
@@ -255,6 +262,7 @@ function StaffProfile({ p }) {
           <Fact label="Department">{user?.department}</Fact>
         </dl>
       </Section>
+      {paid ? <PayoutAccountSection Section={Section} /> : null}
     </div>
   );
 }
@@ -302,8 +310,8 @@ function TrainerProfile({ p, onSaved }) {
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-2">
         <Section
-          title="Workplace"
-          description="Soft Skill trainers are the university's own teachers (cl.12 ক). Your trainer registration and university groups follow this university."
+          title={<>Workplace <ClauseInfo scheme="softskill" clause="cl.12 ক" note="Soft Skill trainers are the university's own teachers." /></>}
+          description="Soft Skill trainers are the university's own teachers. Your trainer registration and university groups follow this university."
           aside={t.university ? <Badge tone={t.universityIsPublic ? "green" : "amber"}>{t.universityIsPublic ? "Public university" : "Not public"}</Badge> : null}
         >
           {p.trainerLocked ? (
@@ -353,6 +361,7 @@ function TrainerProfile({ p, onSaved }) {
             <Fact label="Role">{p.role ? roleLabel(p.role) : null}</Fact>
           </dl>
         </Section>
+        <PayoutAccountSection Section={Section} />
         <TrainerRegistration />
         <TrainerDocuments />
       </div>
@@ -370,7 +379,7 @@ function TrainerRegistration() {
       aside={mine.data ? <Badge tone={reg ? TRAINER_TONE[reg.status] || "slate" : "amber"}>{reg ? reg.status : "Not registered"}</Badge> : null}
     >
       {mine.error ? (
-        <p className="text-xs text-danger">{mine.error.message}</p>
+        <p className="text-xs text-danger">{renderClauses(mine.error.message)}</p>
       ) : !mine.data ? (
         <p className="text-xs text-secondary">Loading…</p>
       ) : reg ? (
@@ -526,7 +535,7 @@ function EducationModal({ id, initial, canBeMain, onClose, onSaved }) {
                 placeholder={universities.data ? "Search your university…" : "Loading…"}
               />
               {errors.institution && !picked && form.universityId !== OTHER ? <p className="text-xs text-danger">{errors.institution}</p> : null}
-              <p className="text-xs text-secondary">The Soft Skill Training is for public universities on this list (cl.7).</p>
+              <p className="text-xs text-secondary">The Soft Skill Training is for public universities on this list. <ClauseInfo scheme="softskill" clause="cl.7" /></p>
             </div>
           ) : null}
           {!tertiary || form.universityId === OTHER ? (
@@ -576,7 +585,7 @@ function EducationModal({ id, initial, canBeMain, onClose, onSaved }) {
             onChange={onInput("resultMonth")}
             error={errors.resultMonth}
             required={!studying}
-            hint={studying ? "Optional." : tertiary ? "The UGC Internship accepts you for 12 months after this (cl.7 খ, গ)." : undefined}
+            hint={studying ? "Optional." : tertiary ? <>The UGC Internship accepts you for 12 months after this. <ClauseInfo scheme="internship" clause="cl.7 খ, গ" /></> : undefined}
           />
         </div>
         {tertiary && !initial.isMain ? (

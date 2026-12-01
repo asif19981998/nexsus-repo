@@ -112,6 +112,7 @@ public class AllowanceBillConfiguration : IEntityTypeConfiguration<AllowanceBill
     public void Configure(EntityTypeBuilder<AllowanceBill> b)
     {
         b.ToTable("AllowanceBills");
+        b.ConfigurePaymentRecord();
         b.Property(x => x.Month).HasMaxLength(7).IsRequired();
         b.Property(x => x.Report).HasMaxLength(AllowanceBill.MaxReportLength);
         b.Property(x => x.EvaluationNote).HasMaxLength(AllowanceBill.MaxEvaluationNoteLength);

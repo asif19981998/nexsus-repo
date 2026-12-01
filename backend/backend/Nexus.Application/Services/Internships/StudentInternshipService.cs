@@ -72,7 +72,7 @@ public sealed class StudentInternshipService(
         if (!elig.Eligible)
         {
             var failed = elig.Rules.FirstOrDefault(x => x.Group is null && !x.Met);
-            throw new BadRequestException(failed is null ? "Not eligible under cl.7." : $"Not eligible: {failed.Label}.");
+            throw new BadRequestException(failed is null ? "Not eligible under the policy (cl.7)." : $"Not eligible: {failed.Label}.");
         }
 
         // Uploaded is enough; the administrator verifies documents while reviewing the application.

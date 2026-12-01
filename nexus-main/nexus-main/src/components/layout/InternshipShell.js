@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, createContext, useContext, useEffect, useState } from "react";
 import { Bell, ChevronDown, LogOut, Menu, X, PanelLeftClose, PanelLeft } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useAppStore } from "@/store/useAppStore";
 import { useApiQuery, useSession } from "@/hooks/useApi";
-import { NAV_SECTIONS, allowed, headerFor, isActive, roleLabel } from "@/lib/internshipPermissions";
+import { NAV_SECTIONS, allowed, headerFor, isActive, isChildActive, roleLabel } from "@/lib/internshipPermissions";
 import { Avatar, Badge, DropdownMenu, ErrorState, IconButton } from "@/components/ui";
 import { Button } from "@/components/ui/Button";
 import { NexusLogo, NexusMark } from "@/components/brand/NexusLogo";
@@ -29,10 +29,24 @@ export function useNotificationBadge() {
   return useContext(NotificationContext);
 }
 
+/** The tab a tabbed admin page shows: the one in the URL if the user may open it, else the first they may. */
+function shownTab(tabs, can, wanted) {
+  const open = (tabs || []).filter((t) => allowed(can, t.perm));
+  return open.some((t) => t.value === wanted) ? wanted : open[0]?.value;
+}
+
 function Sidebar({ collapsed, onNavigate }) {
   const pathname = usePathname();
+  const tabParam = useSearchParams().get("tab");
   const { can } = useSession();
-  const sections = NAV_SECTIONS.map((s) => ({ ...s, items: s.items.filter((n) => allowed(can, n.perm)) })).filter((s) => s.items.length > 0);
+  // Sub-menus start open; this holds the ones the user has folded, by parent href.
+  const [folded, setFolded] = useState({});
+  const sections = NAV_SECTIONS.map((s) => ({
+    ...s,
+    items: s.items
+      .filter((n) => allowed(can, n.perm))
+      .map((n) => (n.children ? { ...n, children: n.children.filter((c) => allowed(can, c.perm)) } : n)),
+  })).filter((s) => s.items.length > 0);
   return (
     <nav aria-label="Portal" className="space-y-4 p-3">
       {sections.map((section, i) => (
@@ -46,24 +60,76 @@ function Sidebar({ collapsed, onNavigate }) {
           )}
           {section.items.map((item) => {
             const Icon = item.icon;
-            const active = isActive(item, pathname);
+            // A narrow (icon-only) sidebar shows the parent entries alone.
+            const kids = !collapsed && item.children?.length ? item.children : null;
+            const tab = kids ? shownTab(item.tabs, can, tabParam) : null;
+            const childActive = !!kids && kids.some((c) => isChildActive(c, pathname, tab));
+            const active = isActive(item, pathname) && !childActive;
+            const open = !!kids && !folded[item.href];
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                title={item.label}
-                className={cn(
-                  "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-[color,background-color,box-shadow] duration-200",
-                  active
-                    ? "bg-ocean font-semibold text-white shadow-[0_4px_12px_-4px_rgba(51,104,160,0.6)]"
-                    : "text-nexus-800 hover:bg-ocean hover:text-white dark:text-nexus-200 dark:hover:bg-sky dark:hover:text-nexus-950",
-                  collapsed && "justify-center px-2",
-                )}
-              >
-                <Icon className={cn("h-4 w-4 shrink-0 transition-transform duration-200", !active && "group-hover:scale-110")} />
-                {!collapsed ? <span className="truncate">{item.label}</span> : null}
-              </Link>
+              <div key={item.href}>
+                <div className="group/row relative">
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    title={item.label}
+                    className={cn(
+                      "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-[color,background-color,box-shadow] duration-200",
+                      active
+                        ? "bg-ocean font-semibold text-white shadow-[0_4px_12px_-4px_rgba(51,104,160,0.6)]"
+                        : cn(
+                            "group-hover/row:bg-ocean group-hover/row:text-white dark:group-hover/row:bg-sky dark:group-hover/row:text-nexus-950",
+                            childActive ? "font-semibold text-ocean dark:text-sky" : "text-nexus-800 dark:text-nexus-200",
+                          ),
+                      collapsed && "justify-center px-2",
+                      kids && "pr-9",
+                    )}
+                  >
+                    <Icon className={cn("h-4 w-4 shrink-0 transition-transform duration-200", !active && "group-hover:scale-110")} />
+                    {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                  </Link>
+                  {kids ? (
+                    <button
+                      type="button"
+                      onClick={() => setFolded((f) => ({ ...f, [item.href]: open }))}
+                      aria-expanded={open}
+                      aria-label={`${open ? "Collapse" : "Expand"} ${item.label}`}
+                      className={cn(
+                        "absolute top-1/2 right-1.5 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md transition-colors",
+                        active
+                          ? "text-white hover:bg-white/20"
+                          : "text-nexus-500 group-hover/row:text-white hover:bg-white/20 dark:group-hover/row:text-nexus-950 dark:hover:bg-nexus-950/15",
+                      )}
+                    >
+                      <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", !open && "-rotate-90")} />
+                    </button>
+                  ) : null}
+                </div>
+                {open ? (
+                  <div className="mt-0.5 mb-1 ml-5 space-y-0.5 border-l border-[#d5e3df] pl-2 dark:border-nexus-800">
+                    {kids.map((child) => {
+                      const on = isChildActive(child, pathname, tab);
+                      return (
+                        <Link
+                          key={child.href}
+                          href={child.href}
+                          onClick={onNavigate}
+                          title={child.label}
+                          aria-current={on ? "page" : undefined}
+                          className={cn(
+                            "block truncate rounded-md px-3 py-1.5 text-[13px] transition-colors duration-200",
+                            on
+                              ? "bg-ocean font-semibold text-white"
+                              : "text-nexus-700 hover:bg-ocean/10 hover:text-ocean dark:text-nexus-300 dark:hover:bg-sky/15 dark:hover:text-sky",
+                          )}
+                        >
+                          {child.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
             );
           })}
         </div>
@@ -147,7 +213,10 @@ export function InternshipShell({ children }) {
                 {!collapsed ? <NexusLogo /> : <NexusMark size={32} />}
               </div>
               <div className="flex-1 overflow-y-auto">
-                <Sidebar collapsed={collapsed} />
+                {/* useSearchParams (the open admin tab) needs a Suspense boundary in this Next.js version. */}
+                <Suspense fallback={null}>
+                  <Sidebar collapsed={collapsed} />
+                </Suspense>
               </div>
               <div className="border-t border-[#d5e3df] p-2 dark:border-nexus-800">
                 <IconButton label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setUiPreferences({ sidebarCollapsed: !collapsed })}>
@@ -166,7 +235,9 @@ export function InternshipShell({ children }) {
                       <X className="h-4 w-4" />
                     </IconButton>
                   </div>
-                  <Sidebar onNavigate={() => setMobileOpen(false)} />
+                  <Suspense fallback={null}>
+                    <Sidebar onNavigate={() => setMobileOpen(false)} />
+                  </Suspense>
                 </div>
               </div>
             ) : null}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Badge, Button, DataTable, Drawer, ErrorState, Input, Select, Textarea } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useAction, useApiQuery } from "@/hooks/useApi";
 import { useOpenDocument } from "@/hooks/useOpenDocument";
 import { api, qs } from "@/lib/api";
@@ -51,7 +52,7 @@ export function TrainersTab({ setup }) {
           { key: "uni", label: "University", render: (t) => t.university.name },
           { key: "applied", label: "Applied", render: (t) => formatDate(t.appliedAt) },
           { key: "status", label: "Status", render: (t) => <Badge tone={TRAINER_TONE[t.status]}>{t.status}</Badge> },
-          { key: "tot", label: "ToT (cl.12 খ)", render: (t) => (t.totCompleted ? <Badge tone="green">{formatDate(t.totCompletedOn)}</Badge> : <Badge tone="amber">Pending</Badge>) },
+          { key: "tot", label: <>ToT <ClauseInfo scheme="softskill" clause="cl.12 খ" note="Training of Trainers, recorded by the Commission." /></>, render: (t) => (t.totCompleted ? <Badge tone="green">{formatDate(t.totCompletedOn)}</Badge> : <Badge tone="amber">Pending</Badge>) },
         ]}
       />
       {open ? <TrainerDrawer id={open} onClose={() => setOpen(null)} onChanged={list.reload} /> : null}
@@ -136,7 +137,7 @@ function TrainerDrawer({ id, onClose, onChanged }) {
           </div>
 
           <div className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-            <p className="font-semibold">Training of Trainers (cl.12 খ)</p>
+            <p className="font-semibold">Training of Trainers <ClauseInfo scheme="softskill" clause="cl.12 খ" /></p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input label="Completed on" type="date" value={tot.completedOn} onChange={(e) => setTot((x) => ({ ...x, completedOn: e.target.value }))} />
               <Input label="Reference" value={tot.reference} onChange={(e) => setTot((x) => ({ ...x, reference: e.target.value }))} placeholder="Certificate / batch no." />

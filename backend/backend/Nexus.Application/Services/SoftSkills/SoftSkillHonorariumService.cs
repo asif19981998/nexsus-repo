@@ -3,6 +3,9 @@ using Nexus.Application.Data;
 using Nexus.Application.Dtos.SoftSkills;
 using Nexus.Application.Security;
 using Nexus.Application.Services.Common;
+using Nexus.Application.Services.Users;
+using Nexus.Application.Dtos.Users;
+using Nexus.Application.Rules;
 using Nexus.BuildingBlocks.Exceptions;
 using Nexus.Domain.Entities.SoftSkills;
 using Nexus.Domain.Enums;
@@ -21,7 +24,7 @@ public interface ISoftSkillHonorariumService
     /// <summary>The caller's own honoraria (trainer, coordinator or monitor).</summary>
     Task<List<HonorariumRowDto>> ListMineAsync();
 
-    Task<HonorariumRowDto> PayAsync(string kind, long sourceId);
+    Task<HonorariumRowDto> PayAsync(string kind, long sourceId, PaymentRequest payment);
     Task<HonorariumRatesDto> GetRatesAsync();
     Task<HonorariumRatesDto> SetRatesAsync(HonorariumRatesRequest request);
 }
@@ -35,7 +38,7 @@ public static class HonorariumStatus
 
 public sealed class SoftSkillHonorariumService(
     IUnitOfWork uow, IRepository<SoftSkillPolicy> policies, ICurrentUserService me, IClock clock,
-    IAuditService audit, INotificationService notify) : ISoftSkillHonorariumService
+    IAuditService audit, INotificationService notify, IPayoutService payouts) : ISoftSkillHonorariumService
 {
     private const decimal MaxRate = 1_000_000;
 
@@ -49,7 +52,7 @@ public sealed class SoftSkillHonorariumService(
 
     public async Task<List<HonorariumRowDto>> ListMineAsync() => await BuildAsync(null, me.RequireUserId());
 
-    public async Task<HonorariumRowDto> PayAsync(string kind, long sourceId)
+    public async Task<HonorariumRowDto> PayAsync(string kind, long sourceId, PaymentRequest payment)
     {
         if (!Enum.TryParse<HonorariumKind>(kind, true, out var k) || !Enum.IsDefined(k)) throw new BadRequestException("Unknown honorarium kind.");
         var row = (await BuildAsync(null, null)).FirstOrDefault(r => r.Kind == k.ToString() && r.SourceId == sourceId)
@@ -57,6 +60,7 @@ public sealed class SoftSkillHonorariumService(
         if (row.Status == HonorariumStatus.Paid) throw new ConflictException("This honorarium is already paid.");
         if (row.Status == HonorariumStatus.RateNotSet) throw new BadRequestException("Set the honorarium rate first (cl.17).");
 
+        var (account, reference, proof) = await payouts.PrepareAsync(row.Person.Id, row.Person.Name, payment);
         var paid = new SoftSkillHonorarium
         {
             Kind = k,
@@ -69,12 +73,22 @@ public sealed class SoftSkillHonorariumService(
             PaidByName = me.FullName,
             SlipNumber = SoftSkillHonorarium.SlipNumberFor(k, sourceId),
         };
+        PayoutRules.Apply(paid, account, reference, proof);
         await uow.SoftSkillHonoraria.AddAsync(paid);
-        await audit.LogAsync("softskill.honorarium.pay", "SoftSkillUniversityGroup", row.UniversityGroupId, $"{k} {sourceId}: {row.Person.Name}, {row.Amount} BDT, slip {paid.SlipNumber}");
+        await audit.LogAsync("softskill.honorarium.pay", "SoftSkillUniversityGroup", row.UniversityGroupId,
+            $"{k} {sourceId}: {row.Person.Name}, {row.Amount} BDT, slip {paid.SlipNumber}, to {paid.PaidTo}, ref {reference}{(proof is null ? "" : ", receipt attached")}");
         await notify.NotifyAsync(row.Person.Id, "Honorarium paid",
-            $"{row.Amount:N0} BDT for {row.Description} ({row.University}). Slip {paid.SlipNumber}.",
+            $"{row.Amount:N0} BDT for {row.Description} ({row.University}) is paid to {paid.PaidToMasked}, reference {reference}. Slip {paid.SlipNumber}.",
             k == HonorariumKind.MonitoringVisit ? Links.SoftSkillMonitoring : Links.SoftSkillTrainer);
-        await uow.SaveChangesAsync();
+        try
+        {
+            await uow.SaveChangesAsync();
+        }
+        catch
+        {
+            payouts.Discard(proof);
+            throw;
+        }
         return (await BuildAsync(null, row.Person.Id)).First(r => r.Kind == row.Kind && r.SourceId == sourceId);
     }
 
@@ -120,7 +134,8 @@ public sealed class SoftSkillHonorariumService(
             if (p is not null) used.Add((kind, sourceId));
             var status = p is not null ? HonorariumStatus.Paid : rate <= 0 ? HonorariumStatus.RateNotSet : HonorariumStatus.Due;
             return new HonorariumRowDto(kind.ToString(), sourceId, SoftSkillMapper.PersonRef(person), role, c.Id, c.University.Name, c.Batch.Code,
-                date, description, p?.Amount ?? (int)Math.Round(rate), status, p?.PaidAt, p?.PaidByName, p?.SlipNumber);
+                date, description, p?.Amount ?? (int)Math.Round(rate), status, p?.PaidAt, p?.PaidByName, p?.SlipNumber,
+                Payment: PayoutRules.Info(p, PayoutRules.HonorariumProofUrl(kind.ToString(), sourceId)));
         }
 
         foreach (var s in await uow.SoftSkillHonoraria.ListHeldSessionsAsync(batchId, personId))
@@ -141,8 +156,11 @@ public sealed class SoftSkillHonorariumService(
                     HonorariumKind.Coordination => "Coordinator",
                     _ => "Monitor",
                 }, p.UniversityGroupId, p.UniversityGroup.University.Name, p.UniversityGroup.Batch.Code, DateOnly.FromDateTime(p.PaidAt.AddHours(6)), "Paid earlier",
-                p.Amount, HonorariumStatus.Paid, p.PaidAt, p.PaidByName, p.SlipNumber));
+                p.Amount, HonorariumStatus.Paid, p.PaidAt, p.PaidByName, p.SlipNumber,
+                Payment: PayoutRules.Info(p, PayoutRules.HonorariumProofUrl(p.Kind.ToString(), p.SourceId))));
 
-        return rows.OrderBy(r => r.Status == HonorariumStatus.Paid ? 1 : 0).ThenByDescending(r => r.Date).ThenBy(r => r.Person.Name).ToList();
+        var payout = await payouts.MaskedForAsync(rows.Select(r => r.Person.Id));
+        return rows.Select(r => r with { PayoutTo = payout.GetValueOrDefault(r.Person.Id) })
+            .OrderBy(r => r.Status == HonorariumStatus.Paid ? 1 : 0).ThenByDescending(r => r.Date).ThenBy(r => r.Person.Name).ToList();
     }
 }

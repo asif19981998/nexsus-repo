@@ -2,17 +2,23 @@
 
 import Link from "next/link";
 import { CircleCheck, CircleX } from "lucide-react";
-import { Badge } from "@/components/ui";
+import { Badge, ClauseInfo, POLICIES, RuleClause, renderClauses } from "@/components/ui";
 import { formatDate } from "@/lib/formatters";
 
 /** A titled card, the same frame the internship screens use. */
-export function Card({ title, description, aside, children, className = "" }) {
+export const SOFTSKILL_POLICY = POLICIES.softskill;
+
+/** `clause` / `clauseNote`: the policy clause the card meets, shown as an info icon beside the title. */
+export function Card({ title, description, aside, clause, clauseNote, children, className = "" }) {
   return (
     <section className={`card-surface space-y-4 p-5 text-sm ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">{title}</h3>
-          {description ? <p className="mt-1 text-xs text-secondary">{description}</p> : null}
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+            {title}
+            <ClauseInfo clause={clause} note={clauseNote} policy={SOFTSKILL_POLICY} />
+          </h3>
+          {description ? <p className="mt-1 text-xs text-secondary">{renderClauses(description)}</p> : null}
         </div>
         {aside}
       </div>
@@ -25,7 +31,7 @@ export function Fact({ label, children }) {
   return (
     <div>
       <dt className="text-xs text-secondary">{label}</dt>
-      <dd className="font-medium break-words">{children ?? "—"}</dd>
+      <dd className="font-medium break-words">{renderClauses(children ?? "—")}</dd>
     </div>
   );
 }
@@ -42,8 +48,11 @@ export function RuleList({ rules }) {
             <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-label="Not met" />
           )}
           <span>
-            <span className="font-medium">{r.label}</span> <span className="text-xs text-secondary">({r.clause})</span>
-            <span className="block text-xs text-secondary">{r.detail}</span>
+            <span className="flex items-center gap-1.5 font-medium">
+              {r.label}
+              <RuleClause clause={r.clause} label={r.label} policy={SOFTSKILL_POLICY} />
+            </span>
+            <span className="block text-xs text-secondary">{renderClauses(r.detail)}</span>
             {r.id === "documents" && !r.met ? (
               <Link href="/account/documents" className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">
                 Upload in My documents →
@@ -64,7 +73,7 @@ export function RuleList({ rules }) {
 export function ErrorText({ children }) {
   return children ? (
     <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-danger">
-      {children}
+      {renderClauses(children)}
     </p>
   ) : null;
 }

@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { renderClauses } from "./clauseText";
 
 const statusStyles = {
   draft: "bg-nexus-800 text-cream",
@@ -65,7 +66,7 @@ export function Badge({ children, tone = "slate", className }) {
         className
       )}
     >
-      {children}
+      {renderClauses(children)}
     </span>
   );
 }
@@ -142,7 +143,7 @@ export function EmptyState({ title, description, action, icon, className }) {
     >
       {icon ? <div className="mb-4 text-slate-300 dark:text-slate-600">{icon}</div> : null}
       <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100">{title}</h3>
-      {description ? <p className="mt-1.5 max-w-md text-sm leading-relaxed text-secondary">{description}</p> : null}
+      {description ? <p className="mt-1.5 max-w-md text-sm leading-relaxed text-secondary">{renderClauses(description)}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
@@ -152,7 +153,7 @@ export function ErrorState({ title = "Something went wrong", description, action
   return (
     <div className={cn("rounded-2xl border border-red-200 bg-red-50 px-6 py-8 text-center dark:border-red-900 dark:bg-red-950/40", className)}>
       <h3 className="text-base font-semibold text-red-800 dark:text-red-200">{title}</h3>
-      {description ? <p className="mt-1 text-sm text-red-700 dark:text-red-300">{description}</p> : null}
+      {description ? <p className="mt-1 text-sm text-red-700 dark:text-red-300">{renderClauses(description)}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );

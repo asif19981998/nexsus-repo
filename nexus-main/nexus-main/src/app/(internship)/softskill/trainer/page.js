@@ -50,7 +50,9 @@ export default function TrainerPage() {
         <div className="space-y-5">
           <Card
             title="Trainer registration"
-            description="The Commission approves trainers and records the Training of Trainers (cl.12 খ)."
+            clause="cl.12 খ"
+            clauseNote="The Commission approves trainers and records the Training of Trainers."
+            description="The Commission approves trainers and records the Training of Trainers."
             aside={reg ? <Badge tone={TRAINER_TONE[reg.status]}>{reg.status}</Badge> : null}
           >
             {reg ? (
@@ -156,7 +158,9 @@ export default function TrainerPage() {
           </Card>
           <Card
             title="My honorarium"
-            description={`Per session held, and per university group coordinated once the final report is sent (cl.17). Paid ${formatCurrency(honorariumTotals(honoraria.data).paid)}.`}
+            clause="cl.17"
+            clauseNote="Honoraria per session held, and per university group coordinated."
+            description={`Per session held, and per university group coordinated once the final report is sent. Paid ${formatCurrency(honorariumTotals(honoraria.data).paid)}.`}
           >
             <HonorariumTable rows={honoraria.data} showPerson={false} emptyMessage="Appears once your sessions are held." />
           </Card>

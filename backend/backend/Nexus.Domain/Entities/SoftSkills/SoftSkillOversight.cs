@@ -58,7 +58,7 @@ public class SoftSkillMonitoringVisit : Entity<long>
 /// sessions, coordinated university groups and submitted visits. One row per source (<see cref="Kind"/>, <see cref="SourceId"/>),
 /// so nothing is paid twice; the amount is the rate on the day of payment.
 /// </summary>
-public class SoftSkillHonorarium
+public class SoftSkillHonorarium : IPaymentRecord
 {
     public const int MaxNoteLength = 500;
 
@@ -80,6 +80,14 @@ public class SoftSkillHonorarium
     public string? PaidByName { get; set; }
     public required string SlipNumber { get; set; }
     public string? Note { get; set; }
+
+    public string? PaidVia { get; set; }
+    public string? PaidTo { get; set; }
+    public string? PaidToMasked { get; set; }
+    public string? TransactionRef { get; set; }
+    public string? ProofStoredName { get; set; }
+    public string? ProofFileName { get; set; }
+    public string? ProofContentType { get; set; }
 
     /// <summary>Unique per source, e.g. HON-S-000123 for session 123.</summary>
     public static string SlipNumberFor(HonorariumKind kind, long sourceId) =>

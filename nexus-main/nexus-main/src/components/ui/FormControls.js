@@ -3,6 +3,7 @@
 import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { renderClauses } from "./clauseText";
 import { DateInput } from "./DatePicker";
 import { MonthInput } from "./MonthPicker";
 
@@ -58,12 +59,12 @@ export function Input({
       />
       {hint && !error ? (
         <p id={`${inputId}-hint`} className="text-xs text-secondary">
-          {hint}
+          {renderClauses(hint)}
         </p>
       ) : null}
       {error ? (
         <p id={`${inputId}-error`} className="text-xs text-danger">
-          {error}
+          {renderClauses(error)}
         </p>
       ) : null}
     </div>
@@ -90,8 +91,8 @@ export function Textarea({ label, error, hint, className, id, required, ...props
         )}
         {...props}
       />
-      {hint && !error ? <p className="text-xs text-secondary">{hint}</p> : null}
-      {error ? <p className="text-xs text-danger">{error}</p> : null}
+      {hint && !error ? <p className="text-xs text-secondary">{renderClauses(hint)}</p> : null}
+      {error ? <p className="text-xs text-danger">{renderClauses(error)}</p> : null}
     </div>
   );
 }
@@ -260,8 +261,8 @@ export function Select({
         </ul>
       ) : null}
 
-      {hint && !error ? <p className="text-xs text-secondary">{hint}</p> : null}
-      {error ? <p className="text-xs text-danger">{error}</p> : null}
+      {hint && !error ? <p className="text-xs text-secondary">{renderClauses(hint)}</p> : null}
+      {error ? <p className="text-xs text-danger">{renderClauses(error)}</p> : null}
     </div>
   );
 }

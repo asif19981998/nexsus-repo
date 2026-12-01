@@ -1,10 +1,24 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { renderClauses } from "./clauseText";
 import { IconButton } from "./Button";
 import { LuxurySpinner } from "@/components/brand/LuxuryLoader";
+
+const noop = () => () => {};
+
+/**
+ * Renders an overlay into document.body. A fixed overlay left inside the page is trapped by any ancestor with a
+ * transform or a transform animation (TabPanel's .motion-panel, scroll reveals): it then covers only that box.
+ * Nothing renders on the server or during hydration, so a dialog that starts open never mismatches.
+ */
+function Portal({ children }) {
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  return mounted ? createPortal(children, document.body) : null;
+}
 
 export function Modal({ open, onClose, title, description, children, className, size = "md" }) {
   useEffect(() => {
@@ -30,23 +44,25 @@ export function Modal({ open, onClose, title, description, children, className, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <button type="button" className="motion-fade absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]" aria-label="Close dialog" onClick={onClose} />
-      <div className={cn("motion-dialog relative z-10 w-full rounded-2xl border border-[#d5e3df] bg-cream shadow-xl dark:border-nexus-700 dark:bg-nexus-900", sizes[size], className)}>
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
-          <div>
-            <h2 id="modal-title" className="text-lg font-semibold text-slate-900 dark:text-slate-50">
-              {title}
-            </h2>
-            {description ? <p className="mt-1 text-sm text-secondary">{description}</p> : null}
+    <Portal>
+      <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button type="button" className="motion-fade absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]" aria-label="Close dialog" onClick={onClose} />
+        <div className={cn("motion-dialog relative z-10 w-full rounded-2xl border border-[#d5e3df] bg-cream shadow-xl dark:border-nexus-700 dark:bg-nexus-900", sizes[size], className)}>
+          <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+            <div>
+              <h2 id="modal-title" className="text-lg font-semibold text-slate-900 dark:text-slate-50">
+                {renderClauses(title)}
+              </h2>
+              {description ? <p className="mt-1 text-sm text-secondary">{renderClauses(description)}</p> : null}
+            </div>
+            <IconButton label="Close" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </IconButton>
           </div>
-          <IconButton label="Close" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </IconButton>
+          <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
         </div>
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
       </div>
-    </div>
+    </Portal>
   );
 }
 
@@ -107,22 +123,24 @@ export function Drawer({ open, onClose, title, children, side = "right" }) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
-      <button type="button" className="motion-fade absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]" aria-label="Close drawer" onClick={onClose} />
-      <div
-        className={cn(
-          "absolute top-0 h-full w-full max-w-md overflow-y-auto border-[#d5e3df] bg-cream shadow-xl dark:border-nexus-700 dark:bg-nexus-900",
-          side === "right" ? "motion-slide-right right-0 border-l" : "motion-slide-left left-0 border-r"
-        )}
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-          <h2 className="text-base font-semibold">{title}</h2>
-          <IconButton label="Close" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </IconButton>
+    <Portal>
+      <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
+        <button type="button" className="motion-fade absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]" aria-label="Close drawer" onClick={onClose} />
+        <div
+          className={cn(
+            "absolute top-0 h-full w-full max-w-md overflow-y-auto border-[#d5e3df] bg-cream shadow-xl dark:border-nexus-700 dark:bg-nexus-900",
+            side === "right" ? "motion-slide-right right-0 border-l" : "motion-slide-left left-0 border-r"
+          )}
+        >
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-700">
+            <h2 className="text-base font-semibold">{renderClauses(title)}</h2>
+            <IconButton label="Close" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </IconButton>
+          </div>
+          <div className="p-4">{children}</div>
         </div>
-        <div className="p-4">{children}</div>
       </div>
-    </div>
+    </Portal>
   );
 }

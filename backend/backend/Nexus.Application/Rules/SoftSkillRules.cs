@@ -28,7 +28,7 @@ public sealed record SoftSkillAttendanceSummary(
 /// <summary>One month's stipend (cl.10), worked out from the assessment, the month's attendance and the finance record.</summary>
 public sealed record SoftSkillStipendView(
     int No, string Status, int Amount, string? Reason, decimal? Marks, int? MaxMarks, int MonthAttendancePct,
-    DateTime? PaidAt, string? PaidBy, string? SlipNumber);
+    DateTime? PaidAt, string? PaidBy, string? SlipNumber, PaymentInfo? Payment = null);
 
 public static class StipendStatus
 {
@@ -188,7 +188,8 @@ public static class SoftSkillRules
 
             if (row?.PaidAt is not null)
             {
-                list.Add(new(no, StipendStatus.Paid, row.PaidAmount ?? amount, null, r?.Marks, a?.MaxMarks, monthPct, row.PaidAt, row.PaidByName, row.SlipNumber));
+                list.Add(new(no, StipendStatus.Paid, row.PaidAmount ?? amount, null, r?.Marks, a?.MaxMarks, monthPct, row.PaidAt, row.PaidByName, row.SlipNumber,
+                    PayoutRules.Info(row, PayoutRules.StipendProofUrl(t.Id, no))));
                 continue;
             }
             string status;

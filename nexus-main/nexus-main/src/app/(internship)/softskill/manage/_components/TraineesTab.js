@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Badge, Button, DataTable, ErrorState, Modal, Select, StatusBadge, Textarea } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api, qs } from "@/lib/api";
 import { SP } from "@/lib/softskillPermissions";
 import { ErrorText, Pct } from "../../_components/ui";
+import { renderClauses } from "@/components/ui/clauseText";
 
 /** Trainees across university groups: cancellation (cl.11 ঞ) and the certificate on the average of three assessments (cl.15). */
 export function TraineesTab({ setup }) {
@@ -114,7 +116,7 @@ export function TraineesTab({ setup }) {
         ]}
       />
 
-      <Modal open={Boolean(cancelling)} onClose={() => setCancelling(null)} title={`Cancel ${cancelling?.student.name || ""}'s participation`} description="cl.11 (ঞ): for conduct against discipline. Unpaid stipends stop.">
+      <Modal open={Boolean(cancelling)} onClose={() => setCancelling(null)} title={`Cancel ${cancelling?.student.name || ""}'s participation`} description={<>For conduct against discipline. Unpaid stipends stop. <ClauseInfo scheme="softskill" clause="cl.11 ঞ" /></>}>
         <div className="space-y-4">
           <Textarea label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} required />
           <ErrorText>{error}</ErrorText>
@@ -143,7 +145,7 @@ export function TraineesTab({ setup }) {
                 <p className="font-medium">Still pending</p>
                 <ul className="list-disc pl-5 text-secondary">
                   {detail.computed.pending.map((p) => (
-                    <li key={p}>{p}</li>
+                    <li key={p}>{renderClauses(p)}</li>
                   ))}
                 </ul>
               </div>
@@ -153,7 +155,7 @@ export function TraineesTab({ setup }) {
                 <p className="font-medium text-danger">Would not be certified</p>
                 <ul className="list-disc pl-5 text-danger">
                   {detail.computed.reasons.map((p) => (
-                    <li key={p}>{p}</li>
+                    <li key={p}>{renderClauses(p)}</li>
                   ))}
                 </ul>
               </div>

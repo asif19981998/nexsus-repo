@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Badge, Button, Checkbox, DataTable, EmptyState, ErrorState, Input, Modal, SearchSelect, Select, StatusBadge, Textarea, buttonClass } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { SP } from "@/lib/softskillPermissions";
 import { Card, ErrorText, period } from "../../_components/ui";
+import { renderClauses } from "@/components/ui/clauseText";
 
 export const NEXT = {
   Draft: { to: "Applications open", label: "Open applications" },
@@ -69,7 +71,7 @@ export function EditBatchModal({ batch, policy, onClose, onSaved }) {
     ? "Training is running: only the name and note can change."
     : windowLocked
       ? "Applications have closed: the application window can no longer change. Planned sessions and visits must stay inside the new dates."
-      : `Training lasts ${policy.durationMonths} months from the start date (cl.8). Planned sessions and visits must stay inside the new dates.`;
+      : <>Training lasts {policy.durationMonths} months from the start date <ClauseInfo scheme="softskill" clause="cl.8" />. Planned sessions and visits must stay inside the new dates.</>;
 
   return (
     <Modal open onClose={onClose} title={`Edit ${batch.name}`} description={description} size="lg">
@@ -103,10 +105,10 @@ export function OverrideBox({ limits, reason, setReason }) {
   if (!limits) return null;
   return (
     <div className="space-y-3 rounded-xl border border-opportunity/40 bg-[#f7f1e6] p-4 text-sm dark:bg-nexus-800/60">
-      <p className="font-semibold">Override needed (cl.6 গ)</p>
+      <p className="font-semibold">Override needed <ClauseInfo scheme="softskill" clause="cl.6 গ" note="Going over the seat or batch limit needs the Commission's recorded reason." /></p>
       <ul className="list-disc pl-5">
         {limits.map((r) => (
-          <li key={r}>{r}</li>
+          <li key={r}>{renderClauses(r)}</li>
         ))}
       </ul>
       {can(SP.batchOverride) ? (
@@ -182,7 +184,7 @@ export function BatchesTab({ setup }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-secondary">
-          Up to {policy.seatsPerUniversity} trainees per university per batch and {policy.maxBatchesPerYear} batches a year (cl.6). Training runs {policy.durationMonths} months, {policy.totalHours} hours (cl.8).
+          Up to {policy.seatsPerUniversity} trainees per university per batch and {policy.maxBatchesPerYear} batches a year <ClauseInfo scheme="softskill" clause="cl.6" />. Training runs {policy.durationMonths} months, {policy.totalHours} hours <ClauseInfo scheme="softskill" clause="cl.8" />.
         </p>
         {manage ? (
           <Button
@@ -245,7 +247,7 @@ export function BatchesTab({ setup }) {
               { key: "seats", label: "Seats", render: (c) => `${c.taken}/${c.capacity}${c.overrideReason ? " *" : ""}` },
               {
                 key: "coord",
-                label: "Coordinator (cl.12 গ)",
+                label: <>Coordinator <ClauseInfo scheme="softskill" clause="cl.12 গ" note="An approved trainer of the university group's own university." /></>,
                 render: (c) =>
                   c.coordinator ? (
                     c.coordinator.name
@@ -333,7 +335,7 @@ export function BatchesTab({ setup }) {
           reset();
         }}
         title={universityGroupEdit?.universityGroup ? `${universityGroupEdit.universityGroup.university.name}` : "Add a university"}
-        description={`Seats default to ${policy.seatsPerUniversity} (cl.6 ক).`}
+        description={<>Seats default to {policy.seatsPerUniversity}. <ClauseInfo scheme="softskill" clause="cl.6 ক" /></>}
       >
         {universityGroupEdit ? (
           <div className="space-y-4">
@@ -410,7 +412,7 @@ function CreateBatchModal({ setup, onClose, withOverride, override, reason, setR
   };
 
   return (
-    <Modal open onClose={onClose} title="Create batch" description={`Training lasts ${setup.policy.durationMonths} months from the start date (cl.8). Limits are checked by the server.`} size="lg">
+    <Modal open onClose={onClose} title="Create batch" description={<>Training lasts {setup.policy.durationMonths} months from the start date <ClauseInfo scheme="softskill" clause="cl.8" />. Limits are checked by the server.</>} size="lg">
       <div className="space-y-4">
         <Input label="Batch name" value={form.name} onChange={set("name")} placeholder="e.g. Soft Skill 2027 — Batch 1" required />
         <div className="grid gap-4 sm:grid-cols-3">

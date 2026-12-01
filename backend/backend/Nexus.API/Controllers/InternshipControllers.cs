@@ -205,11 +205,18 @@ public class InternshipBillsController(IBillService bills) : ControllerBase
     [HasPermission(Permissions.BillView)]
     public async Task<ActionResult<List<BillRowDto>>> List([FromQuery] string? status) => Ok(await bills.ListAsync(status));
 
-    /// <summary>Mark a submitted bill paid. Returns the refreshed list for the given status filter.</summary>
+    /// <summary>
+    /// Records a bill as paid, after paying it outside the system: multipart with the <c>transactionRef</c> (bKash TrxID
+    /// or bank reference) and an optional <c>proof</c> receipt. Returns the refreshed list for the given status filter.
+    /// </summary>
     [HttpPost("{applicationId:long}/{month:regex(^\\d{{4}}-\\d{{2}}$)}/pay")]
     [HasPermission(Permissions.BillPay)]
-    public async Task<ActionResult<List<BillRowDto>>> Pay(long applicationId, string month, [FromQuery] string? status) =>
-        Ok(await bills.PayAsync(applicationId, month, status));
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(PaymentForm.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PaymentForm.MaxRequestBytes)]
+    public async Task<ActionResult<List<BillRowDto>>> Pay(
+        long applicationId, string month, [FromForm] string? transactionRef, IFormFile? proof, [FromQuery] string? status) =>
+        Ok(await bills.PayAsync(applicationId, month, PaymentForm.From(transactionRef, proof), status));
 }
 
 /// <summary>Mobile attendance for the signed-in intern: today, punch and history.</summary>

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { renderClauses } from "./clauseText";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTHS = [
@@ -333,8 +334,8 @@ export function DateInput({
         </div>
       ) : null}
 
-      {hint && !error ? <p className="text-xs text-secondary">{hint}</p> : null}
-      {error ? <p className="text-xs text-danger">{error}</p> : null}
+      {hint && !error ? <p className="text-xs text-secondary">{renderClauses(hint)}</p> : null}
+      {error ? <p className="text-xs text-danger">{renderClauses(error)}</p> : null}
     </div>
   );
 }

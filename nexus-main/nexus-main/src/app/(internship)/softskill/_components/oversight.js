@@ -2,18 +2,21 @@
 
 import { useState } from "react";
 import { Badge, Button, DataTable, Input, Modal, Select, Textarea } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useAction } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { HONORARIUM_KIND, HONORARIUM_TONE, VISIT_TONE } from "@/lib/softskillPermissions";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { ErrorText, today } from "./ui";
+import { renderClauses } from "@/components/ui/clauseText";
+import { PaymentDetails, PayoutTo } from "@/components/domain/Payout";
 
 /** The four cl.14 (ঘ) ratings a monitor gives, each 1–5. */
 export const RATINGS = [
   ["delivery", "Trainers' delivery"],
   ["engagement", "Trainees' participation"],
   ["attendance", "Punctuality and attendance records"],
-  ["facilities", "Venue and equipment (cl.12 ঘ)"],
+  ["facilities", "Venue and equipment", "cl.12 ঘ"],
 ];
 
 const SCALE = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n} — ${["Poor", "Weak", "Adequate", "Good", "Excellent"][n - 1]}` }));
@@ -41,9 +44,12 @@ export function VisitCard({ v, children }) {
       {v.status === "Submitted" ? (
         <div className="space-y-2">
           <dl className="grid gap-2 sm:grid-cols-4">
-            {RATINGS.map(([key, label]) => (
+            {RATINGS.map(([key, label, clause]) => (
               <div key={key}>
-                <dt className="text-xs text-secondary">{label}</dt>
+                <dt className="flex items-center gap-1.5 text-xs text-secondary">
+                  {label}
+                  <ClauseInfo scheme="softskill" clause={clause} />
+                </dt>
                 <dd className="font-medium">{v[key]}/5</dd>
               </div>
             ))}
@@ -134,7 +140,7 @@ export function HonorariumTable({ rows, onPay, busy, showPerson = true, emptyMes
           label: "Details",
           render: (h) => (
             <span>
-              {h.description}
+              {renderClauses(h.description)}
               <span className="block text-xs text-secondary">
                 {h.university} · {h.batchCode} · {formatDate(h.date)}
               </span>
@@ -149,6 +155,12 @@ export function HonorariumTable({ rows, onPay, busy, showPerson = true, emptyMes
             <div>
               <Badge tone={HONORARIUM_TONE[h.status] || "slate"}>{h.status}</Badge>
               {h.slipNumber ? <p className="mt-1 text-xs text-secondary">{h.slipNumber}</p> : null}
+              {h.status === "Paid" ? <PaymentDetails payment={h.payment} className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-secondary" /> : null}
+              {h.status === "Due" && onPay ? (
+                <div className="mt-1">
+                  <PayoutTo value={h.payoutTo} />
+                </div>
+              ) : null}
             </div>
           ),
         },

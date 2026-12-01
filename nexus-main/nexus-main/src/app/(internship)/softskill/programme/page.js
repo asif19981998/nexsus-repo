@@ -6,6 +6,7 @@ import { Award, CalendarRange, Clock, Percent, Users, Wallet } from "lucide-reac
 import {
   Badge,
   Button,
+  ClauseInfo,
   DataTable,
   EmptyState,
   ErrorState,
@@ -27,16 +28,18 @@ import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { ATTENDANCE_TONE, SESSION_TONE, SP, STIPEND_TONE } from "@/lib/softskillPermissions";
 import { formatCurrency, formatDate } from "@/lib/formatters";
-import { Card, ErrorText, Fact, Pct, RuleList, period } from "../_components/ui";
+import { Card, ErrorText, Fact, Pct, RuleList, SOFTSKILL_POLICY, period } from "../_components/ui";
+import { renderClauses } from "@/components/ui/clauseText";
+import { PaymentDetails } from "@/components/domain/Payout";
 
 /** How the training runs, cl.6–15 of the UGC Soft Skill Training Policy. */
 const JOURNEY = [
-  ["Apply", "To an open batch, at your own university (cl.9)"],
-  ["Selection", "The Commission screens and selects up to 30 per university (cl.6)"],
-  ["Sessions", "48 hours over 3 months, about 4 a week (cl.8, cl.13)"],
-  ["Monthly assessment", "On that month's two topics; pass to earn the stipend (cl.10, cl.14)"],
-  ["Learning report", "Or a small project, within 15 working days of the end (cl.11 ঝ)"],
-  ["Certificate", "On the average of the three assessments (cl.15)"],
+  ["Apply", "To an open batch, at your own university", "cl.9"],
+  ["Selection", "The Commission screens and selects up to 30 per university", "cl.6"],
+  ["Sessions", "48 hours over 3 months, about 4 a week", "cl.8, cl.13"],
+  ["Monthly assessment", "On that month's two topics; pass to earn the stipend", "cl.10, cl.14"],
+  ["Learning report", "Or a small project, within 15 working days of the end", "cl.11 ঝ"],
+  ["Certificate", "On the average of the three assessments", "cl.15"],
 ];
 
 export default function SoftSkillProgrammePage() {
@@ -126,16 +129,16 @@ function ProgrammeTab({ setup, mine, onApplied }) {
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Stipend per month passed" value={formatCurrency(policy.monthlyStipend)} hint="Up to 3 months (cl.10)" icon={<Wallet className="h-5 w-5" />} tone="teal" />
-        <StatCard label="Duration" value={`${policy.durationMonths} months`} hint={`${policy.totalHours} hours, not renewable (cl.8)`} icon={<CalendarRange className="h-5 w-5" />} tone="blue" />
-        <StatCard label="Seats per university" value={policy.seatsPerUniversity} hint={`${policy.maxBatchesPerYear} batches a year (cl.6)`} icon={<Users className="h-5 w-5" />} tone="violet" />
-        <StatCard label="Attendance needed" value={`${policy.minAttendancePct}%`} hint="To finish the training (cl.11 ছ)" icon={<Percent className="h-5 w-5" />} tone="amber" />
+        <StatCard label="Stipend per month passed" value={formatCurrency(policy.monthlyStipend)} hint="Up to 3 months" clause="cl.10" clauseNote="A stipend for each monthly assessment passed, for at most 3 months." clausePolicy={SOFTSKILL_POLICY} icon={<Wallet className="h-5 w-5" />} tone="teal" />
+        <StatCard label="Duration" value={`${policy.durationMonths} months`} hint={`${policy.totalHours} hours, not renewable`} clause="cl.8" clauseNote="The training runs for a fixed term at the university and is not renewed." clausePolicy={SOFTSKILL_POLICY} icon={<CalendarRange className="h-5 w-5" />} tone="blue" />
+        <StatCard label="Seats per university" value={policy.seatsPerUniversity} hint={`${policy.maxBatchesPerYear} batches a year`} clause="cl.6" clauseNote="The seat cap per university and the number of batches a year." clausePolicy={SOFTSKILL_POLICY} icon={<Users className="h-5 w-5" />} tone="violet" />
+        <StatCard label="Attendance needed" value={`${policy.minAttendancePct}%`} hint="To finish the training" clause="cl.11 ছ" clauseNote="Minimum attendance; absence only for health or another acceptable reason." clausePolicy={SOFTSKILL_POLICY} icon={<Percent className="h-5 w-5" />} tone="amber" />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
         <div className="space-y-5">
           <Card title="Open batches" aside={batches.data ? <Badge tone="blue">{batches.data.length} open</Badge> : null}>
-            {batches.error ? <p className="text-danger">{batches.error.message}</p> : null}
+            {batches.error ? <p className="text-danger">{renderClauses(batches.error.message)}</p> : null}
             {batches.data?.length ? (
               <div className="space-y-3">
                 {batches.data.map((b) => (
@@ -173,26 +176,32 @@ function ProgrammeTab({ setup, mine, onApplied }) {
                 ))}
               </div>
             ) : batches.data ? (
-              <EmptyState title="No batch is open right now" description="The Commission calls for applications twice a year at most (cl.6 খ, cl.9)." />
+              <EmptyState title="No batch is open right now" description={<>The Commission calls for applications twice a year at most. <ClauseInfo scheme="softskill" clause="cl.6 খ, cl.9" /></>} />
             ) : (
               <p className="text-secondary">Loading…</p>
             )}
           </Card>
 
-          <Card title="How it works" description="Held at your university, alongside your regular classes (cl.8).">
+          <Card title="How it works" description="Held at your university, alongside your regular classes." clause="cl.8" clauseNote="Training is held at the trainee's own university, alongside regular classes.">
             <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {JOURNEY.map(([title, text], i) => (
+              {JOURNEY.map(([title, text, clause], i) => (
                 <li key={title} className="flex gap-3 rounded-xl bg-white/60 p-3 dark:bg-nexus-800/60">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-nexus-600 text-xs font-semibold text-white">{i + 1}</span>
                   <span>
-                    <span className="block font-semibold">{title}</span>
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      {title}
+                      <ClauseInfo clause={clause} note={text} policy={SOFTSKILL_POLICY} />
+                    </span>
                     <span className="text-xs text-secondary">{text}</span>
                   </span>
                 </li>
               ))}
             </ol>
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase text-slate-500">Six topics, 8 hours each (cl.13)</p>
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase text-slate-500">
+                Six topics, 8 hours each
+                <ClauseInfo clause="cl.13" note="The six training topics and the hours given to each." policy={SOFTSKILL_POLICY} />
+              </p>
               <ul className="grid gap-1 sm:grid-cols-2">
                 {setup.topics.map((t) => (
                   <li key={t.id} className="text-xs">
@@ -207,17 +216,19 @@ function ProgrammeTab({ setup, mine, onApplied }) {
 
         <Card
           title="Your eligibility"
-          description="Checked against cl.7 of the policy and your profile."
+          description="Checked against the policy and your profile."
+          clause="cl.7"
+          clauseNote="Who may join the training: each rule below is one condition of this clause."
           aside={elig.data ? <Badge tone={eligible ? "green" : "red"}>{eligible ? "Eligible" : "Not eligible"}</Badge> : null}
           className="h-fit lg:sticky lg:top-24"
         >
-          {elig.error ? <p className="text-danger">{elig.error.message}</p> : null}
+          {elig.error ? <p className="text-danger">{renderClauses(elig.error.message)}</p> : null}
           {elig.loading && !elig.data ? <p className="text-secondary">Checking…</p> : null}
           <RuleList rules={elig.data?.rules} />
         </Card>
       </div>
 
-      <Modal open={Boolean(batch)} onClose={() => setBatch(null)} title={`Apply to ${batch?.name || ""}`} description={`At ${batch?.university || ""}. The Commission screens every application (cl.9).`} size="lg">
+      <Modal open={Boolean(batch)} onClose={() => setBatch(null)} title={`Apply to ${batch?.name || ""}`} description={<>At {batch?.university || ""}. The Commission screens every application. <ClauseInfo scheme="softskill" clause="cl.9" /></>} size="lg">
         <div className="space-y-4">
           <Textarea
             label="Why do you want to join?"
@@ -228,7 +239,7 @@ function ProgrammeTab({ setup, mine, onApplied }) {
             required
           />
           <p className="text-xs text-secondary">
-            By applying you agree to attend every session on time and keep to the rules of cl.11.{" "}
+            By applying you agree to attend every session on time and keep to the rules of the policy. <ClauseInfo scheme="softskill" clause="cl.11" />{" "}
             <Link href="/account/documents" className="font-medium text-nexus-700 hover:underline dark:text-nexus-300">
               Check My documents
             </Link>
@@ -336,11 +347,11 @@ function TrainingTab({ setup, trainee: t, onChange }) {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Attendance" value={`${t.attendance.pct}%`} hint={`${t.attendance.attendedHours} of ${t.attendance.heldHours} hours held · need ${policy.minAttendancePct}%`} icon={<Clock className="h-5 w-5" />} tone={t.attendance.belowMin ? "amber" : "teal"} />
         <StatCard label="Assessments passed" value={`${t.assessments.filter((a) => a.passed).length} of 3`} hint={`Pass mark ${policy.assessmentPassMarks}/${policy.assessmentMaxMarks}`} icon={<Percent className="h-5 w-5" />} tone="blue" />
-        <StatCard label="Stipend paid" value={formatCurrency(t.stipends.filter((s) => s.status === "Paid").reduce((n, s) => n + s.amount, 0))} hint="One per month passed (cl.10)" icon={<Wallet className="h-5 w-5" />} tone="violet" />
+        <StatCard label="Stipend paid" value={formatCurrency(t.stipends.filter((s) => s.status === "Paid").reduce((n, s) => n + s.amount, 0))} hint="One per month passed" clause="cl.10" clauseNote="A stipend for each monthly assessment passed, for at most 3 months." clausePolicy={SOFTSKILL_POLICY} icon={<Wallet className="h-5 w-5" />} tone="violet" />
         <StatCard label="Certificate" value={t.certificate?.grade || (t.computed.grade ? `${t.computed.grade} (so far)` : "—")} hint={t.computed.average != null ? `Average ${t.computed.average}%` : "After all three assessments"} icon={<Award className="h-5 w-5" />} tone="green" />
       </div>
 
-      {t.cancelReason ? <p className="rounded-lg bg-red-50 p-3 text-sm text-danger">Participation cancelled: {t.cancelReason}</p> : null}
+      {t.cancelReason ? <p className="rounded-lg bg-red-50 p-3 text-sm text-danger">Participation cancelled: {renderClauses(t.cancelReason)}</p> : null}
       {t.certificate ? (
         <Card title="Certificate" aside={<Badge tone="green">{t.certificate.grade}</Badge>}>
           <dl className="grid gap-3 sm:grid-cols-3">
@@ -354,7 +365,7 @@ function TrainingTab({ setup, trainee: t, onChange }) {
         <Card title="Not certified">
           <ul className="list-disc pl-5 text-danger">
             {t.outcomeReasons.map((r) => (
-              <li key={r}>{r}</li>
+              <li key={r}>{renderClauses(r)}</li>
             ))}
           </ul>
         </Card>
@@ -387,7 +398,7 @@ function TrainingTab({ setup, trainee: t, onChange }) {
                       Ask leave
                     </Button>
                   ) : s.reason ? (
-                    <span className="text-xs text-secondary">{s.reason}</span>
+                    <span className="text-xs text-secondary">{renderClauses(s.reason)}</span>
                   ) : null,
               },
             ]}
@@ -395,7 +406,7 @@ function TrainingTab({ setup, trainee: t, onChange }) {
         </Card>
 
         <div className="space-y-5">
-          <Card title="Monthly assessments" description="Each covers that month's two topics (cl.14 ক).">
+          <Card title="Monthly assessments" description="Each covers that month's two topics." clause="cl.14 ক" clauseNote="One assessment a month, on that month's two topics.">
             <ul className="space-y-2">
               {t.assessments.map((a) => (
                 <li key={a.no} className="flex items-center justify-between gap-2">
@@ -415,7 +426,7 @@ function TrainingTab({ setup, trainee: t, onChange }) {
               ))}
             </ul>
           </Card>
-          <Card title="Stipend" description="Paid by the Commission's finance section for each month you pass (cl.10).">
+          <Card title="Stipend" description="Paid by the Commission's finance section for each month you pass." clause="cl.10" clauseNote="A stipend for each monthly assessment passed, for at most 3 months.">
             <ul className="space-y-2">
               {t.stipends.map((s) => (
                 <li key={s.no} className="space-y-0.5">
@@ -426,15 +437,18 @@ function TrainingTab({ setup, trainee: t, onChange }) {
                       {s.status === "Paid" ? ` · ${formatCurrency(s.amount)}` : ""}
                     </Badge>
                   </div>
-                  {s.reason ? <p className="text-xs text-secondary">{s.reason}</p> : null}
+                  {s.reason ? <p className="text-xs text-secondary">{renderClauses(s.reason)}</p> : null}
                   {s.slipNumber ? <p className="text-xs text-secondary">Slip {s.slipNumber}</p> : null}
+                  <PaymentDetails payment={s.payment} />
                 </li>
               ))}
             </ul>
           </Card>
           <Card
             title="Learning report"
-            description={`A report or small project, due by ${formatDate(t.reportDeadline)} (cl.11 ঝ).`}
+            description={`A report or small project, due by ${formatDate(t.reportDeadline)}.`}
+            clause="cl.11 ঝ"
+            clauseNote="A learning report or small project within 15 working days of the end of training."
             aside={t.report ? <StatusBadge status={t.report.status} /> : null}
           >
             {t.report ? (
@@ -477,7 +491,7 @@ function TrainingTab({ setup, trainee: t, onChange }) {
               { value: "Other", label: "Another acceptable reason" },
             ]}
           />
-          <Textarea label="Details" value={leaveForm.reason} onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))} rows={3} hint="cl.11 ছ: absence only for health or another acceptable reason. You still need 80% overall." />
+          <Textarea label="Details" value={leaveForm.reason} onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))} rows={3} hint={<>Absence only for health or another acceptable reason. You still need 80% overall. <ClauseInfo scheme="softskill" clause="cl.11 ছ" /></>} />
           <ErrorText>{error}</ErrorText>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setLeave(null)}>

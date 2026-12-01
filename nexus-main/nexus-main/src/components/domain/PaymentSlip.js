@@ -2,6 +2,7 @@
 
 import { Printer } from "lucide-react";
 import { Badge, Button, Modal } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { DAY_TONE } from "@/lib/internshipPermissions";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 
@@ -95,7 +96,8 @@ function printSlip() {
 
 /**
  * The allowance payment slip (cl.10) for one paid month.
- * slip: { slipNumber, studentName, department, mentor?, batchName?, month, periodDays, gross, deduction, deductDays, net, score?, evaluatedBy?, paidAt, paidBy? }
+ * slip: { slipNumber, studentName, department, mentor?, batchName?, month, periodDays, gross, deduction, deductDays, net, score?, evaluatedBy?, paidAt, paidBy?,
+ *         payment?: { via, paidTo, transactionRef, proofUrl } }
  */
 export function PaymentSlipModal({ slip, onClose }) {
   return (
@@ -126,6 +128,8 @@ export function PaymentSlipModal({ slip, onClose }) {
                 <Row label="Working days in period" value={slip.periodDays} />
                 <Row label="Monthly evaluation" value={slip.score != null ? `${slip.score}/100${slip.evaluatedBy ? ` · ${slip.evaluatedBy}` : ""}` : "—"} />
                 <Row label="Paid on" value={formatDate(slip.paidAt, "dd MMM yyyy, hh:mm a")} />
+                {slip.payment?.paidTo ? <Row label="Paid to" value={slip.payment.paidTo} /> : null}
+                {slip.payment?.transactionRef ? <Row label="Transaction ref." value={<span className="font-mono">{slip.payment.transactionRef}</span>} /> : null}
               </div>
             </div>
 
@@ -138,9 +142,9 @@ export function PaymentSlipModal({ slip, onClose }) {
               <Row label="Net paid" value={formatCurrency(slip.net)} strong />
             </div>
 
-            {slip.scores ? <p className="text-xs text-secondary">Monthly review (cl.10, out of 25 each): {scoresLabel(slip.scores)}</p> : null}
+            {slip.scores ? <p className="text-xs text-secondary">Monthly review <ClauseInfo scheme="internship" clause="cl.10" /> (out of 25 each): {scoresLabel(slip.scores)}</p> : null}
 
-            <p className="text-xs text-secondary">Excluding VAT and tax (cl.10). Computer-generated slip; no signature needed.</p>
+            <p className="text-xs text-secondary">Excluding VAT and tax <ClauseInfo scheme="internship" clause="cl.10" />. Computer-generated slip; no signature needed.</p>
             <div className="flex justify-between pt-6 text-xs text-secondary">
               <span>Paid by: {slip.paidBy || "—"}</span>
               <span className="border-t border-slate-400 px-6 pt-1">Accounts &amp; Budget</span>

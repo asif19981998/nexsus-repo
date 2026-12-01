@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UGC Soft Skill Training · সম্পূর্ণ প্রসিডিউর (কলাম-ভিত্তিক ফ্লো চার্ট)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap">
+<style>
+  :root { --ink:#0f172a; --muted:#475569; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Hind Siliguri', 'Nirmala UI', system-ui, "Segoe UI", sans-serif; color: var(--ink); background: #f8fafc; }
+  main { max-width: 1400px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .lead { margin: 0 0 16px; color: var(--muted); font-size: 16px; }
+  nav { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+  nav a { text-decoration: none; color: var(--ink); background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 6px 14px; font-size: 14.5px; }
+  nav a:hover { border-color: #0f172a; }
+  nav b { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: #0f172a; color: #fff; font-size: 12.5px; align-items: center; justify-content: center; margin-right: 4px; }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; padding: 0; margin: 14px 0 6px; font-size: 14px; color: #334155; }
+  .key li { display: flex; align-items: center; gap: 8px; }
+  .sw { width: 22px; height: 14px; border-radius: 4px; border: 1.5px solid; display: inline-block; }
+  .dia { width: 16px; height: 16px; transform: rotate(45deg); border: 1.5px solid #d97706; background: #fef3c7; display: inline-block; margin: 0 3px; }
+  .phase { margin-top: 34px; scroll-margin-top: 64px; }
+  .ph-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+  .ph-head .num { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #0f172a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; }
+  .ph-head h2 { margin: 0; font-size: 22px; }
+  .ph-head p { margin: 2px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 14px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg .lh { font: 700 17px 'Hind Siliguri', 'Nirmala UI', system-ui, sans-serif; fill: #fff; letter-spacing: .5px; }
+  svg .ls { font: 500 13.5px 'Hind Siliguri', 'Nirmala UI', system-ui, sans-serif; fill: #fff; opacity: .9; }
+  svg .bx { font-family: 'Hind Siliguri', 'Nirmala UI', system-ui, sans-serif; fill: #0f172a; }
+  svg .ln { stroke: #334155; stroke-width: 1.8; fill: none; }
+  svg .dash { stroke-dasharray: 6 5; }
+  svg .el { font: 700 12.5px 'Hind Siliguri', 'Nirmala UI', system-ui, sans-serif; fill: #1e293b; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+  footer { margin-top: 34px; padding: 16px 18px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 12px; color: #334155; font-size: 15px; line-height: 1.6; }
+  @media print {
+    @page { size: A4; margin: 10mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; }
+    main { max-width: none; padding: 0; }
+    nav { display: none; }
+    .phase { break-before: page; break-inside: avoid; margin-top: 0; }
+    .phase:first-of-type { break-before: auto; margin-top: 16px; }
+    .card { padding: 6px; }
+    svg { max-height: 238mm; }
+    footer { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+</defs></svg>
+<main>
+  <h1>UGC Soft Skill Training · সম্পূর্ণ প্রসিডিউর</h1>
+  <p class="lead">চারটি কলাম = চারটি রোল। প্রতিটি ধাপ ওপর থেকে নিচে পড়ুন; তীর দেখায় কাজ কোন রোলের কাছে যাচ্ছে। প্রশিক্ষণ হয় প্রতিটি অংশগ্রহণকারী পাবলিক বিশ্ববিদ্যালয়ে, সেই বিশ্ববিদ্যালয়ের নিজস্ব শিক্ষকদের দিয়ে।</p>
+  <ul class="key">
+    <li><span class="sw" style="background:#fff;border-color:#64748b"></span>কাজের ধাপ</li>
+    <li><span class="dia"></span>সিদ্ধান্ত / যাচাই (হ্যাঁ / না)</li>
+    <li><span class="sw" style="background:#dcfce7;border-color:#16a34a"></span>শুরু / ফলাফল</li>
+    <li><span class="sw" style="background:#fee2e2;border-color:#dc2626;border-radius:8px"></span>আটকে যায় / বাতিল</li>
+    <li><svg width="34" height="10" style="width:34px;display:inline"><line x1="0" y1="5" x2="34" y2="5" stroke="#334155" stroke-width="2" stroke-dasharray="6 5"/></svg>ঐচ্ছিক বা প্রয়োজনে</li>
+  </ul>
+  <nav>
+<a href="#p1"><b>১</b> অ্যাকাউন্ট ও লগইন</a>
+<a href="#p2"><b>২</b> Trainer নিবন্ধন ও অনুমোদন</a>
+<a href="#p3"><b>৩</b> ব্যাচ ও বিশ্ববিদ্যালয় গ্রুপ</a>
+<a href="#p4"><b>৪</b> শিক্ষার্থীর আবেদন ও নির্বাচন</a>
+<a href="#p5"><b>৫</b> প্রশিক্ষণ চলাকালীন: সেশন, হাজিরা, মূল্যায়ন ও মনিটরিং</a>
+<a href="#p6"><b>৬</b> মাসিক ভাতা</a>
+<a href="#p7"><b>৭</b> সমাপ্তি, লার্নিং রিপোর্ট ও সনদ</a>
+<a href="#p8"><b>৮</b> সম্মানী (Trainer, কোঅর্ডিনেটর, বিশেষজ্ঞ)</a>
+  </nav>
+<section class="phase" id="p1">
+  <div class="ph-head"><span class="num">১</span><div><h2>অ্যাকাউন্ট ও লগইন</h2><p>নিজে রেজিস্ট্রেশন করতে পারেন শুধু Student ও Trainer (বিশ্ববিদ্যালয়ের শিক্ষক)। Monitor ও Admin অ্যাকাউন্ট Admin খুলে দেয়।</p></div></div>
+  <div class="card">
+<svg viewBox="0 0 1570 550" role="img" aria-label="অ্যাকাউন্ট ও লগইন">
+<rect x="20" y="0" width="360" height="550" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-opacity=".45"/>
+<rect x="20" y="0" width="360" height="64" rx="14" fill="#2563eb"/>
+<rect x="20" y="50" width="360" height="14" fill="#2563eb"/>
+<text x="200" y="28" text-anchor="middle" class="lh">STUDENT / TRAINEE</text>
+<text x="200" y="49" text-anchor="middle" class="ls">শিক্ষার্থী (প্রশিক্ষণার্থী)</text>
+<rect x="410" y="0" width="360" height="550" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-opacity=".45"/>
+<rect x="410" y="0" width="360" height="64" rx="14" fill="#7c3aed"/>
+<rect x="410" y="50" width="360" height="14" fill="#7c3aed"/>
+<text x="590" y="28" text-anchor="middle" class="lh">TRAINER</text>
+<text x="590" y="49" text-anchor="middle" class="ls">বিশ্ববিদ্যালয়ের শিক্ষক · কোঅর্ডিনেটর</text>
+<rect x="800" y="0" width="360" height="550" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-opacity=".45"/>
+<rect x="800" y="0" width="360" height="64" rx="14" fill="#c2410c"/>
+<rect x="800" y="50" width="360" height="14" fill="#c2410c"/>
+<text x="980" y="28" text-anchor="middle" class="lh">ADMIN</text>
+<text x="980" y="49" text-anchor="middle" class="ls">কমিশন · হিসাব শাখা</text>
+<rect x="1190" y="0" width="360" height="550" rx="14" fill="#ecfdf5" stroke="#047857" stroke-opacity=".45"/>
+<rect x="1190" y="0" width="360" height="64" rx="14" fill="#047857"/>
+<rect x="1190" y="50" width="360" height="14" fill="#047857"/>
+<text x="1370" y="28" text-anchor="middle" class="lh">MONITOR</text>
+<text x="1370" y="49" text-anchor="middle" class="ls">একাডেমিয়া / ইন্ডাস্ট্রির বিশেষজ্ঞ</text>
+<path d="M137,154 V216" class="ln" marker-end="url(#arr)"/>
+<path d="M527,154 V216" class="ln" marker-end="url(#arr)"/>
+<path d="M917,174 V216" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,249 H1202" class="ln" marker-end="url(#arr)"/>
+<path d="M137,280 V322" class="ln" marker-end="url(#arr)"/>
+<path d="M240,370 H266" class="ln" marker-end="url(#arr)"/>
+<path d="M137,416 V458" class="ln" marker-end="url(#arr)"/>
+<path d="M527,280 V322" class="ln" marker-end="url(#arr)"/>
+<path d="M630,370 H656" class="ln" marker-end="url(#arr)"/>
+<path d="M527,416 V458" class="ln" marker-end="url(#arr)"/>
+<path d="M1307,270 V468" class="ln" marker-end="url(#arr)"/>
+<rect x="34" y="112" width="206" height="42" rx="21" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="137" y="137.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">শুরু: শিক্ষার্থী</text>
+<rect x="424" y="112" width="206" height="42" rx="21" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="527" y="137.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">শুরু: বিশ্ববিদ্যালয়ের শিক্ষক</text>
+<rect x="814" y="92" width="206" height="82" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="117.4936" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Users → Create user</text>
+<text x="917" y="137.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">Monitor (বিশেষজ্ঞ) বা অন্য</text>
+<text x="917" y="157.2536" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">Admin</text>
+<rect x="34" y="218" width="206" height="62" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+<text x="137" y="243.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">/register</text>
+<text x="137" y="263.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ধরন: Student</text>
+<rect x="424" y="218" width="206" height="62" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="243.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">/register</text>
+<text x="527" y="263.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ধরন: Trainer (শিক্ষক)</text>
+<rect x="814" y="218" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="243.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">প্রাথমিক পাসওয়ার্ড</text>
+<text x="917" y="263.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ব্যবহারকারীকে জানায়</text>
+<rect x="1204" y="228" width="206" height="42" rx="10" fill="#ffffff" stroke="#047857" stroke-width="1.4"/>
+<text x="1307" y="253.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">Monitor অ্যাকাউন্ট পায়</text>
+<polygon points="137,324 240,370 137,416 34,370" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="137" y="364.63239999999996" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">ইমেইল বা মোবাইল আগে</text>
+<text x="137" y="383.8024" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">নিবন্ধিত?</text>
+<rect x="268" y="341" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="318" y="365.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">আটকে যায়:</text>
+<text x="318" y="382.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Sign in করুন</text>
+<polygon points="527,324 630,370 527,416 424,370" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="527" y="364.63239999999996" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">ইমেইল বা মোবাইল আগে</text>
+<text x="527" y="383.8024" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">নিবন্ধিত?</text>
+<rect x="658" y="341" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="708" y="365.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">আটকে যায়:</text>
+<text x="708" y="382.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Sign in করুন</text>
+<rect x="34" y="460" width="206" height="62" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="137" y="485.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">অ্যাকাউন্ট তৈরি, লগইন →</text>
+<text x="137" y="505.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">Dashboard</text>
+<rect x="424" y="460" width="206" height="62" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="527" y="485.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">অ্যাকাউন্ট তৈরি, লগইন →</text>
+<text x="527" y="505.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">Dashboard</text>
+<rect x="1204" y="470" width="206" height="42" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="1307" y="495.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">লগইন → Monitoring visits</text>
+<text x="1112" y="241" text-anchor="middle" class="el">লগইনের তথ্য</text>
+<text x="254" y="362" text-anchor="middle" class="el">হ্যাঁ</text>
+<text x="144" y="433" text-anchor="start" class="el">না</text>
+<text x="644" y="362" text-anchor="middle" class="el">হ্যাঁ</text>
+<text x="534" y="433" text-anchor="start" class="el">না</text>
+</svg>
+  </div>
+</section>
+<section class="phase" id="p2">
+  <div class="ph-head"><span class="num">২</span><div><h2>Trainer নিবন্ধন ও অনুমোদন</h2><p>Trainer হতে পারেন শুধু পাবলিক বিশ্ববিদ্যালয়ের নিজস্ব শিক্ষক। ToT (Training of Trainers) শেষ না হলে তাঁকে কোনো সেশন দেওয়া যায় না।</p></div></div>
+  <div class="card">
+<svg viewBox="0 0 1570 936" role="img" aria-label="Trainer নিবন্ধন ও অনুমোদন">
+<rect x="20" y="0" width="360" height="936" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-opacity=".45"/>
+<rect x="20" y="0" width="360" height="64" rx="14" fill="#2563eb"/>
+<rect x="20" y="50" width="360" height="14" fill="#2563eb"/>
+<text x="200" y="28" text-anchor="middle" class="lh">STUDENT / TRAINEE</text>
+<text x="200" y="49" text-anchor="middle" class="ls">শিক্ষার্থী (প্রশিক্ষণার্থী)</text>
+<rect x="410" y="0" width="360" height="936" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-opacity=".45"/>
+<rect x="410" y="0" width="360" height="64" rx="14" fill="#7c3aed"/>
+<rect x="410" y="50" width="360" height="14" fill="#7c3aed"/>
+<text x="590" y="28" text-anchor="middle" class="lh">TRAINER</text>
+<text x="590" y="49" text-anchor="middle" class="ls">বিশ্ববিদ্যালয়ের শিক্ষক · কোঅর্ডিনেটর</text>
+<rect x="800" y="0" width="360" height="936" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-opacity=".45"/>
+<rect x="800" y="0" width="360" height="64" rx="14" fill="#c2410c"/>
+<rect x="800" y="50" width="360" height="14" fill="#c2410c"/>
+<text x="980" y="28" text-anchor="middle" class="lh">ADMIN</text>
+<text x="980" y="49" text-anchor="middle" class="ls">কমিশন · হিসাব শাখা</text>
+<rect x="1190" y="0" width="360" height="936" rx="14" fill="#ecfdf5" stroke="#047857" stroke-opacity=".45"/>
+<rect x="1190" y="0" width="360" height="64" rx="14" fill="#047857"/>
+<rect x="1190" y="50" width="360" height="14" fill="#047857"/>
+<text x="1370" y="28" text-anchor="middle" class="lh">MONITOR</text>
+<text x="1370" y="49" text-anchor="middle" class="ls">একাডেমিয়া / ইন্ডাস্ট্রির বিশেষজ্ঞ</text>
+<path d="M527,154 V196" class="ln" marker-end="url(#arr)"/>
+<path d="M630,239 H812" class="ln" marker-end="url(#arr)"/>
+<path d="M527,280 V322" class="ln" marker-end="url(#arr)"/>
+<path d="M630,382 H656" class="ln" marker-end="url(#arr)"/>
+<path d="M527,440 V482" class="ln" marker-end="url(#arr)"/>
+<path d="M630,515 H812" class="ln" marker-end="url(#arr)"/>
+<path d="M917,546 V588" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,636 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,682 V731" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,764 H1046" class="ln dash" marker-end="url(#arr)"/>
+<path d="M814,764 H527 V844" class="ln" marker-end="url(#arr)"/>
+<rect x="424" y="92" width="206" height="62" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="117.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">কর্মস্থল প্রোফাইল</text>
+<text x="527" y="137.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">বিশ্ববিদ্যালয়, পদবি</text>
+<rect x="424" y="198" width="206" height="82" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="223.49360000000001" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">ডকুমেন্ট আপলোড</text>
+<text x="527" y="243.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ছবি, NID / পাসপোর্ট, স্টাফ</text>
+<text x="527" y="263.2536" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">আইডি, CV</text>
+<rect x="814" y="208" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="233.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">ডকুমেন্ট যাচাই</text>
+<text x="917" y="253.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">Verify, নয়তো কারণসহ Reject</text>
+<polygon points="527,324 630,382 527,440 424,382" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="527" y="367.0474" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">যোগ্য? পাবলিক</text>
+<text x="527" y="386.2174" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">বিশ্ববিদ্যালয়,</text>
+<text x="527" y="405.3874" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">পদবি, ডকুমেন্ট</text>
+<rect x="658" y="353" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="708" y="377.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">কোন শর্ত মেলেনি</text>
+<text x="708" y="394.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">দেখায়</text>
+<rect x="424" y="484" width="206" height="62" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="509.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Trainer নিবন্ধন জমা</text>
+<text x="527" y="529.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">শিক্ষকতার অভিজ্ঞতা লেখে</text>
+<rect x="814" y="484" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="509.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Trainers ট্যাব</text>
+<text x="917" y="529.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">নিবন্ধন দেখে</text>
+<polygon points="917,590 1020,636 917,682 814,636" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="640.2174" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">অনুমোদন দেবে?</text>
+<rect x="1048" y="598" width="100" height="76" rx="38" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="1098" y="622.155" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Rejected,</text>
+<text x="1098" y="639.905" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">কারণসহ; আবার</text>
+<text x="1098" y="657.655" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">আবেদন করা যায়</text>
+<rect x="814" y="733" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="758.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Approved</text>
+<text x="917" y="778.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ToT শেষ হলে তারিখ লেখে</text>
+<rect x="1048" y="726" width="100" height="76" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1098" y="750.155" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">প্রয়োজনে</text>
+<text x="1098" y="767.905" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Suspend,</text>
+<text x="1098" y="785.655" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">কারণসহ</text>
+<rect x="424" y="846" width="206" height="62" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="527" y="871.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">সেশন নিতে প্রস্তুত</text>
+<text x="527" y="891.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">অনুমোদিত + ToT সম্পন্ন</text>
+<text x="722" y="231" text-anchor="middle" class="el">রিভিউ</text>
+<text x="644" y="374" text-anchor="middle" class="el">না</text>
+<text x="534" y="457" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="1034" y="628" text-anchor="middle" class="el">না</text>
+<text x="924" y="699" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="670.5" y="756" text-anchor="middle" class="el">নোটিফিকেশন</text>
+</svg>
+  </div>
+</section>
+<section class="phase" id="p3">
+  <div class="ph-head"><span class="num">৩</span><div><h2>ব্যাচ ও বিশ্ববিদ্যালয় গ্রুপ</h2><p>প্রতিটি অংশগ্রহণকারী বিশ্ববিদ্যালয় ব্যাচের একটি গ্রুপ: নিজস্ব আসন, কোঅর্ডিনেটর ও ভেন্যু। প্রশিক্ষণ হয় নিজ বিশ্ববিদ্যালয়েই।</p></div></div>
+  <div class="card">
+<svg viewBox="0 0 1570 856" role="img" aria-label="ব্যাচ ও বিশ্ববিদ্যালয় গ্রুপ">
+<rect x="20" y="0" width="360" height="856" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-opacity=".45"/>
+<rect x="20" y="0" width="360" height="64" rx="14" fill="#2563eb"/>
+<rect x="20" y="50" width="360" height="14" fill="#2563eb"/>
+<text x="200" y="28" text-anchor="middle" class="lh">STUDENT / TRAINEE</text>
+<text x="200" y="49" text-anchor="middle" class="ls">শিক্ষার্থী (প্রশিক্ষণার্থী)</text>
+<rect x="410" y="0" width="360" height="856" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-opacity=".45"/>
+<rect x="410" y="0" width="360" height="64" rx="14" fill="#7c3aed"/>
+<rect x="410" y="50" width="360" height="14" fill="#7c3aed"/>
+<text x="590" y="28" text-anchor="middle" class="lh">TRAINER</text>
+<text x="590" y="49" text-anchor="middle" class="ls">বিশ্ববিদ্যালয়ের শিক্ষক · কোঅর্ডিনেটর</text>
+<rect x="800" y="0" width="360" height="856" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-opacity=".45"/>
+<rect x="800" y="0" width="360" height="64" rx="14" fill="#c2410c"/>
+<rect x="800" y="50" width="360" height="14" fill="#c2410c"/>
+<text x="980" y="28" text-anchor="middle" class="lh">ADMIN</text>
+<text x="980" y="49" text-anchor="middle" class="ls">কমিশন · হিসাব শাখা</text>
+<rect x="1190" y="0" width="360" height="856" rx="14" fill="#ecfdf5" stroke="#047857" stroke-opacity=".45"/>
+<rect x="1190" y="0" width="360" height="64" rx="14" fill="#047857"/>
+<rect x="1190" y="50" width="360" height="14" fill="#047857"/>
+<text x="1370" y="28" text-anchor="middle" class="lh">MONITOR</text>
+<text x="1370" y="49" text-anchor="middle" class="ls">একাডেমিয়া / ইন্ডাস্ট্রির বিশেষজ্ঞ</text>
+<path d="M917,174 V216" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,264 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,310 V352" class="ln" marker-end="url(#arr)"/>
+<path d="M1098,293 V395 H1022" class="ln dash" marker-end="url(#arr)"/>
+<path d="M917,436 V478" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,538 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,596 V658" class="ln" marker-end="url(#arr)"/>
+<path d="M814,681 H632" class="ln" marker-end="url(#arr)"/>
+<path d="M917,702 V764" class="ln" marker-end="url(#arr)"/>
+<rect x="814" y="92" width="206" height="82" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="117.4936" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Batches → নতুন ব্যাচ</text>
+<text x="917" y="137.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">বছরে ২টি · মেয়াদ ৩ মাস · ৪৮</text>
+<text x="917" y="157.2536" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ঘণ্টা</text>
+<polygon points="917,218 1020,264 917,310 814,264" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="268.2174" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">বছরে ৩য় ব্যাচ?</text>
+<rect x="1048" y="235" width="100" height="58" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1098" y="259.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">লিখিত কারণসহ</text>
+<text x="1098" y="276.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">ওভাররাইড</text>
+<rect x="814" y="354" width="206" height="82" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="379.4936" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">বিশ্ববিদ্যালয় যোগ</text>
+<text x="917" y="399.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">প্রতিটিতে ৩০ আসন; বেশি হলে</text>
+<text x="917" y="419.2536" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">কারণসহ</text>
+<polygon points="917,480 1020,538 917,596 814,538" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="523.0474" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">কোঅর্ডিনেটর ওই</text>
+<text x="917" y="542.2174" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">বিশ্ববিদ্যালয়ের</text>
+<text x="917" y="561.3874" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">অনুমোদিত Trainer?</text>
+<rect x="1048" y="518" width="100" height="40" rx="20" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="1098" y="541.905" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">বসানো যায় না</text>
+<rect x="814" y="660" width="206" height="42" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="685.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">কোঅর্ডিনেটর ও ভেন্যু ঠিক হয়</text>
+<rect x="424" y="640" width="206" height="82" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="665.4935999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">কোঅর্ডিনেটর</text>
+<text x="527" y="685.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">গ্রুপটি My training work-এ</text>
+<text x="527" y="705.2535999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">পান</text>
+<rect x="814" y="766" width="206" height="62" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="917" y="791.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Applications open</text>
+<text x="917" y="811.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">অন্তত একটি বিশ্ববিদ্যালয় লাগবে</text>
+<text x="1034" y="256" text-anchor="middle" class="el">হ্যাঁ</text>
+<text x="924" y="327" text-anchor="start" class="el">না</text>
+<text x="1034" y="530" text-anchor="middle" class="el">না</text>
+<text x="924" y="613" text-anchor="start" class="el">হ্যাঁ</text>
+</svg>
+  </div>
+</section>
+<section class="phase" id="p4">
+  <div class="ph-head"><span class="num">৪</span><div><h2>শিক্ষার্থীর আবেদন ও নির্বাচন</h2><p>যোগ্যতা: পাবলিক বিশ্ববিদ্যালয়ের ১ম–২য় বর্ষের নিয়মিত স্নাতক শিক্ষার্থী · পরিচয় যাচাই · আগে এই প্রশিক্ষণ নেননি · অন্য চলমান আবেদন নেই · দরকারি ডকুমেন্ট আপলোড</p></div></div>
+  <div class="card">
+<svg viewBox="0 0 1570 1232" role="img" aria-label="শিক্ষার্থীর আবেদন ও নির্বাচন">
+<rect x="20" y="0" width="360" height="1232" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-opacity=".45"/>
+<rect x="20" y="0" width="360" height="64" rx="14" fill="#2563eb"/>
+<rect x="20" y="50" width="360" height="14" fill="#2563eb"/>
+<text x="200" y="28" text-anchor="middle" class="lh">STUDENT / TRAINEE</text>
+<text x="200" y="49" text-anchor="middle" class="ls">শিক্ষার্থী (প্রশিক্ষণার্থী)</text>
+<rect x="410" y="0" width="360" height="1232" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-opacity=".45"/>
+<rect x="410" y="0" width="360" height="64" rx="14" fill="#7c3aed"/>
+<rect x="410" y="50" width="360" height="14" fill="#7c3aed"/>
+<text x="590" y="28" text-anchor="middle" class="lh">TRAINER</text>
+<text x="590" y="49" text-anchor="middle" class="ls">বিশ্ববিদ্যালয়ের শিক্ষক · কোঅর্ডিনেটর</text>
+<rect x="800" y="0" width="360" height="1232" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-opacity=".45"/>
+<rect x="800" y="0" width="360" height="64" rx="14" fill="#c2410c"/>
+<rect x="800" y="50" width="360" height="14" fill="#c2410c"/>
+<text x="980" y="28" text-anchor="middle" class="lh">ADMIN</text>
+<text x="980" y="49" text-anchor="middle" class="ls">কমিশন · হিসাব শাখা</text>
+<rect x="1190" y="0" width="360" height="1232" rx="14" fill="#ecfdf5" stroke="#047857" stroke-opacity=".45"/>
+<rect x="1190" y="0" width="360" height="64" rx="14" fill="#047857"/>
+<rect x="1190" y="50" width="360" height="14" fill="#047857"/>
+<text x="1370" y="28" text-anchor="middle" class="lh">MONITOR</text>
+<text x="1370" y="49" text-anchor="middle" class="ls">একাডেমিয়া / ইন্ডাস্ট্রির বিশেষজ্ঞ</text>
+<path d="M240,133 H812" class="ln" marker-end="url(#arr)"/>
+<path d="M137,174 V216" class="ln" marker-end="url(#arr)"/>
+<path d="M240,264 H266" class="ln" marker-end="url(#arr)"/>
+<path d="M137,310 V352" class="ln" marker-end="url(#arr)"/>
+<path d="M240,400 H266" class="ln" marker-end="url(#arr)"/>
+<path d="M137,446 V488" class="ln" marker-end="url(#arr)"/>
+<path d="M240,521 H812" class="ln" marker-end="url(#arr)"/>
+<path d="M137,552 V642 H266" class="ln dash" marker-end="url(#arr)"/>
+<path d="M917,552 V594" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,642 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,688 V730" class="ln" marker-end="url(#arr)"/>
+<path d="M917,794 V836" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,884 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,930 V972" class="ln" marker-end="url(#arr)"/>
+<path d="M1098,922 V995 H1022" class="ln dash" marker-end="url(#arr)"/>
+<path d="M917,1016 V1066" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,1089 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,1110 V1160" class="ln" marker-end="url(#arr)"/>
+<path d="M814,1183 H242" class="ln" marker-end="url(#arr)"/>
+<rect x="34" y="92" width="206" height="82" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+<text x="137" y="117.4936" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">প্রোফাইল + ডকুমেন্ট</text>
+<text x="137" y="137.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ছবি, NID / জন্মনিবন্ধন /</text>
+<text x="137" y="157.2536" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">পাসপোর্ট, স্টুডেন্ট আইডি</text>
+<rect x="814" y="92" width="206" height="82" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="117.4936" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">ডকুমেন্ট যাচাই</text>
+<text x="917" y="137.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">পরিচয়ের ডকুমেন্ট হলে</text>
+<text x="917" y="157.2536" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">Identity verified</text>
+<polygon points="137,218 240,264 137,310 34,264" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="137" y="258.6324" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">সব যোগ্যতার শর্ত</text>
+<text x="137" y="277.80240000000003" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">পূরণ?</text>
+<rect x="268" y="235" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="318" y="259.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">আবেদন বন্ধ,</text>
+<text x="318" y="276.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">কারণ দেখায়</text>
+<polygon points="137,354 240,400 137,446 34,400" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="137" y="394.63239999999996" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">নিজের বিশ্ববিদ্যালয়</text>
+<text x="137" y="413.8024" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">এই ব্যাচে আছে?</text>
+<rect x="268" y="371" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="318" y="395.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">আবেদন করা যায়</text>
+<text x="318" y="412.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">না</text>
+<rect x="34" y="490" width="206" height="62" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+<text x="137" y="515.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">আবেদন জমা</text>
+<text x="137" y="535.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">কেন যোগ দিতে চায় লেখে</text>
+<rect x="814" y="490" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="515.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Applications</text>
+<text x="917" y="535.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">নতুন আবেদন (Submitted)</text>
+<rect x="268" y="604" width="100" height="76" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+<text x="318" y="628.155" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">চাইলে</text>
+<text x="318" y="645.905" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">প্রত্যাহার,</text>
+<text x="318" y="663.655" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">নির্বাচনের আগে</text>
+<polygon points="917,596 1020,642 917,688 814,642" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="646.2174" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">Shortlist করবে?</text>
+<rect x="1048" y="613" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="1098" y="637.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Rejected,</text>
+<text x="1098" y="654.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">কারণসহ</text>
+<rect x="814" y="732" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="757.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">প্রয়োজনে স্ক্রিনিং নম্বর</text>
+<text x="917" y="777.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">(০–১০০)</text>
+<polygon points="917,838 1020,884 917,930 814,884" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="878.6324000000001" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">ওই বিশ্ববিদ্যালয়ে</text>
+<text x="917" y="897.8024" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">আসন খালি?</text>
+<rect x="1048" y="846" width="100" height="76" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1098" y="870.155" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:700">Waitlisted</text>
+<text x="1098" y="887.905" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">আসন খালি হলে</text>
+<text x="1098" y="905.655" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Selected</text>
+<rect x="814" y="974" width="206" height="42" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="999.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Selected</text>
+<rect x="814" y="1068" width="206" height="42" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="1093.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ব্যাচ Running করে</text>
+<rect x="1048" y="1060" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="1098" y="1084.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">বাকিরা</text>
+<text x="1098" y="1101.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Rejected</text>
+<rect x="814" y="1162" width="206" height="42" rx="21" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="917" y="1187.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">Active — প্রশিক্ষণ শুরু</text>
+<rect x="34" y="1162" width="206" height="42" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="137" y="1187.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">নোটিফিকেশন: প্রশিক্ষণ শুরু</text>
+<text x="527" y="125" text-anchor="middle" class="el">রিভিউ</text>
+<text x="254" y="256" text-anchor="middle" class="el">না</text>
+<text x="144" y="327" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="254" y="392" text-anchor="middle" class="el">না</text>
+<text x="144" y="463" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="1034" y="634" text-anchor="middle" class="el">না</text>
+<text x="924" y="705" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="1034" y="876" text-anchor="middle" class="el">না</text>
+<text x="924" y="947" text-anchor="start" class="el">হ্যাঁ</text>
+</svg>
+  </div>
+</section>
+<section class="phase" id="p5">
+  <div class="ph-head"><span class="num">৫</span><div><h2>প্রশিক্ষণ চলাকালীন: সেশন, হাজিরা, মূল্যায়ন ও মনিটরিং</h2><p>৬টি বিষয়, প্রতিটি ৮ ঘণ্টা (মোট ৪৮): কমিউনিকেশন, প্রবলেম সলভিং, ইনোভেশন, এন্টারপ্রেনিউরশিপ, এআই টুলস, ফ্রিল্যান্সিং। প্রতি মাসে দুটি বিষয়ের ওপর একটি মূল্যায়ন — মোট ৩টি।</p></div></div>
+  <div class="card">
+<svg viewBox="0 0 1570 982" role="img" aria-label="প্রশিক্ষণ চলাকালীন: সেশন, হাজিরা, মূল্যায়ন ও মনিটরিং">
+<rect x="20" y="0" width="360" height="982" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-opacity=".45"/>
+<rect x="20" y="0" width="360" height="64" rx="14" fill="#2563eb"/>
+<rect x="20" y="50" width="360" height="14" fill="#2563eb"/>
+<text x="200" y="28" text-anchor="middle" class="lh">STUDENT / TRAINEE</text>
+<text x="200" y="49" text-anchor="middle" class="ls">শিক্ষার্থী (প্রশিক্ষণার্থী)</text>
+<rect x="410" y="0" width="360" height="982" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-opacity=".45"/>
+<rect x="410" y="0" width="360" height="64" rx="14" fill="#7c3aed"/>
+<rect x="410" y="50" width="360" height="14" fill="#7c3aed"/>
+<text x="590" y="28" text-anchor="middle" class="lh">TRAINER</text>
+<text x="590" y="49" text-anchor="middle" class="ls">বিশ্ববিদ্যালয়ের শিক্ষক · কোঅর্ডিনেটর</text>
+<rect x="800" y="0" width="360" height="982" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-opacity=".45"/>
+<rect x="800" y="0" width="360" height="64" rx="14" fill="#c2410c"/>
+<rect x="800" y="50" width="360" height="14" fill="#c2410c"/>
+<text x="980" y="28" text-anchor="middle" class="lh">ADMIN</text>
+<text x="980" y="49" text-anchor="middle" class="ls">কমিশন · হিসাব শাখা</text>
+<rect x="1190" y="0" width="360" height="982" rx="14" fill="#ecfdf5" stroke="#047857" stroke-opacity=".45"/>
+<rect x="1190" y="0" width="360" height="64" rx="14" fill="#047857"/>
+<rect x="1190" y="50" width="360" height="14" fill="#047857"/>
+<text x="1370" y="28" text-anchor="middle" class="lh">MONITOR</text>
+<text x="1370" y="49" text-anchor="middle" class="ls">একাডেমিয়া / ইন্ডাস্ট্রির বিশেষজ্ঞ</text>
+<path d="M527,154 V196" class="ln" marker-end="url(#arr)"/>
+<path d="M630,256 H656" class="ln" marker-end="url(#arr)"/>
+<path d="M527,314 V376" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,256 H1202" class="ln" marker-end="url(#arr)"/>
+<path d="M1307,277 V356" class="ln" marker-end="url(#arr)"/>
+<path d="M1204,409 H1022" class="ln" marker-end="url(#arr)"/>
+<path d="M527,440 V502" class="ln dash" marker-end="url(#arr)"/>
+<path d="M240,550 H422" class="ln" marker-end="url(#arr)"/>
+<path d="M630,550 H656" class="ln" marker-end="url(#arr)"/>
+<path d="M527,596 V638" class="ln" marker-end="url(#arr)"/>
+<path d="M240,681 H422" class="ln" marker-end="url(#arr)"/>
+<path d="M527,722 V764" class="ln" marker-end="url(#arr)"/>
+<path d="M240,797 H422" class="ln" marker-end="url(#arr)"/>
+<path d="M527,828 V870" class="ln" marker-end="url(#arr)"/>
+<rect x="424" y="92" width="206" height="62" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="117.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">কোঅর্ডিনেটর: সেশন ঠিক করেন</text>
+<text x="527" y="137.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">বিষয়, তারিখ, সময়, Trainer</text>
+<polygon points="527,198 630,256 527,314 424,256" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="527" y="241.0474" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">Trainer অনুমোদিত,</text>
+<text x="527" y="260.2174" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">ToT সম্পন্ন, একই</text>
+<text x="527" y="279.3874" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">বিশ্ববিদ্যালয়ের?</text>
+<rect x="658" y="227" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="708" y="251.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">সেশন দেওয়া যায়</text>
+<text x="708" y="268.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">না</text>
+<rect x="814" y="225" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="250.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Monitoring visit পরিকল্পনা</text>
+<text x="917" y="270.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">গ্রুপ, তারিখ, বিশেষজ্ঞ</text>
+<rect x="1204" y="235" width="206" height="42" rx="10" fill="#ffffff" stroke="#047857" stroke-width="1.4"/>
+<text x="1307" y="260.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">নোটিফিকেশন: ভিজিট নির্ধারিত</text>
+<rect x="424" y="378" width="206" height="62" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="403.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">সেশন Scheduled</text>
+<text x="527" y="423.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">বিষয়ের ৮ ঘণ্টার বেশি নয়</text>
+<rect x="814" y="378" width="206" height="62" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="917" y="403.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">রিপোর্ট দেখে; কোঅর্ডিনেটরও</text>
+<text x="917" y="423.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">নোটিফিকেশন পান</text>
+<rect x="1204" y="358" width="206" height="102" rx="10" fill="#ffffff" stroke="#047857" stroke-width="1.4"/>
+<text x="1307" y="383.5536" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">ভিজিট ও রিপোর্ট</text>
+<text x="1307" y="403.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">প্রশিক্ষক, অংশগ্রহণ,</text>
+<text x="1307" y="423.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">সময়ানুবর্তিতা, ভেন্যু (১–৫) +</text>
+<text x="1307" y="443.1936" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">পর্যবেক্ষণ</text>
+<rect x="34" y="519" width="206" height="62" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+<text x="137" y="544.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">ছুটির আবেদন</text>
+<text x="137" y="564.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">আগামী সেশনের জন্য, কারণসহ</text>
+<polygon points="527,504 630,550 527,596 424,550" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="527" y="544.6324000000001" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">কোঅর্ডিনেটর: ছুটি</text>
+<text x="527" y="563.8024" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">মঞ্জুর?</text>
+<rect x="658" y="521" width="100" height="58" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="708" y="545.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Leave</text>
+<text x="708" y="562.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">rejected</text>
+<rect x="34" y="660" width="206" height="42" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+<text x="137" y="685.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">সেশনে যোগ দেয়</text>
+<rect x="424" y="640" width="206" height="82" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="665.4935999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">সেশনের দিন হাজিরা</text>
+<text x="527" y="685.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">Present / Absent / Leave +</text>
+<text x="527" y="705.2535999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">আসা-যাওয়ার সময়</text>
+<rect x="34" y="776" width="206" height="42" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+<text x="137" y="801.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">মাসিক মূল্যায়নে অংশ নেয়</text>
+<rect x="424" y="766" width="206" height="62" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="791.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">মাসিক মূল্যায়ন</text>
+<text x="527" y="811.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">মাস শেষে দুই বিষয়ের ওপর</text>
+<rect x="424" y="872" width="206" height="82" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="897.4935999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">নম্বর লেখেন</text>
+<text x="527" y="917.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">পাস ১০০-তে ৫০; অনুপস্থিত বা</text>
+<text x="527" y="937.2535999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">অসদুপায় = ফেল</text>
+<rect x="814" y="884" width="206" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="917" y="908.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">যেকোনো সময়: শৃঙ্খলা ভঙ্গে অংশগ্রহণ</text>
+<text x="917" y="925.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">বাতিল, কারণসহ</text>
+<text x="644" y="248" text-anchor="middle" class="el">না</text>
+<text x="534" y="331" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="1112" y="401" text-anchor="middle" class="el">রিপোর্ট জমা</text>
+<text x="534" y="457" text-anchor="start" class="el">ছুটি চাইলে</text>
+<text x="332" y="542" text-anchor="middle" class="el">কোঅর্ডিনেটরের কাছে</text>
+<text x="644" y="542" text-anchor="middle" class="el">না</text>
+<text x="534" y="613" text-anchor="start" class="el">হ্যাঁ</text>
+</svg>
+  </div>
+</section>
+<section class="phase" id="p6">
+  <div class="ph-head"><span class="num">৬</span><div><h2>মাসিক ভাতা</h2><p>প্রতিটি মূল্যায়নের পর এক মাসের ভাতা, অন্তত ৫,০০০৳ — মোট ৩ মাস। ভাতা পায় শুধু মূল্যায়নে পাস করলে।</p></div></div>
+  <div class="card">
+<svg viewBox="0 0 1570 745" role="img" aria-label="মাসিক ভাতা">
+<rect x="20" y="0" width="360" height="745" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-opacity=".45"/>
+<rect x="20" y="0" width="360" height="64" rx="14" fill="#2563eb"/>
+<rect x="20" y="50" width="360" height="14" fill="#2563eb"/>
+<text x="200" y="28" text-anchor="middle" class="lh">STUDENT / TRAINEE</text>
+<text x="200" y="49" text-anchor="middle" class="ls">শিক্ষার্থী (প্রশিক্ষণার্থী)</text>
+<rect x="410" y="0" width="360" height="745" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-opacity=".45"/>
+<rect x="410" y="0" width="360" height="64" rx="14" fill="#7c3aed"/>
+<rect x="410" y="50" width="360" height="14" fill="#7c3aed"/>
+<text x="590" y="28" text-anchor="middle" class="lh">TRAINER</text>
+<text x="590" y="49" text-anchor="middle" class="ls">বিশ্ববিদ্যালয়ের শিক্ষক · কোঅর্ডিনেটর</text>
+<rect x="800" y="0" width="360" height="745" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-opacity=".45"/>
+<rect x="800" y="0" width="360" height="64" rx="14" fill="#c2410c"/>
+<rect x="800" y="50" width="360" height="14" fill="#c2410c"/>
+<text x="980" y="28" text-anchor="middle" class="lh">ADMIN</text>
+<text x="980" y="49" text-anchor="middle" class="ls">কমিশন · হিসাব শাখা</text>
+<rect x="1190" y="0" width="360" height="745" rx="14" fill="#ecfdf5" stroke="#047857" stroke-opacity=".45"/>
+<rect x="1190" y="0" width="360" height="64" rx="14" fill="#047857"/>
+<rect x="1190" y="50" width="360" height="14" fill="#047857"/>
+<text x="1370" y="28" text-anchor="middle" class="lh">MONITOR</text>
+<text x="1370" y="49" text-anchor="middle" class="ls">একাডেমিয়া / ইন্ডাস্ট্রির বিশেষজ্ঞ</text>
+<path d="M630,123 H812" class="ln" marker-end="url(#arr)"/>
+<path d="M917,154 V196" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,256 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,314 V356" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,416 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,474 V516.5" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,564.5 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,610.5 V653" class="ln" marker-end="url(#arr)"/>
+<path d="M1098,611 V686 H1022" class="ln dash" marker-end="url(#arr)"/>
+<path d="M814,686 H242" class="ln" marker-end="url(#arr)"/>
+<rect x="424" y="102" width="206" height="42" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="127.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">মাসের মূল্যায়নের নম্বর জমা</text>
+<rect x="814" y="92" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="117.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Stipends ট্যাব</text>
+<text x="917" y="137.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">মাসের অবস্থা দেখে</text>
+<polygon points="917,198 1020,256 917,314 814,256" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="241.0474" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">মূল্যায়নে পাস?</text>
+<text x="917" y="260.2174" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">(অনুপস্থিত বা</text>
+<text x="917" y="279.3874" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">অসদুপায় নয়)</text>
+<rect x="1048" y="227" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="1098" y="251.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Not</text>
+<text x="1098" y="268.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">eligible</text>
+<polygon points="917,358 1020,416 917,474 814,416" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="401.0474" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">মাসের উপস্থিতি</text>
+<text x="917" y="420.2174" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">ন্যূনতম সীমায়? (সীমা</text>
+<text x="917" y="439.3874" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">সেট থাকলে)</text>
+<rect x="1048" y="387" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="1098" y="411.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Not</text>
+<text x="1098" y="428.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">eligible</text>
+<polygon points="917,518.5 1020,564.5 917,610.5 814,564.5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="559.1324000000001" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">উপস্থিতি, আচরণ বা</text>
+<text x="917" y="578.3024" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">শৃঙ্খলায় সমস্যা?</text>
+<rect x="1048" y="518" width="100" height="93" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="1098" y="541.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:700">Withheld</text>
+<text x="1098" y="559.53" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">কারণসহ; পরে</text>
+<text x="1098" y="577.28" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Release করা</text>
+<text x="1098" y="595.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">যায়</text>
+<rect x="814" y="655" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="680.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Ready to pay → Pay</text>
+<text x="917" y="700.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">পরিশোধ স্লিপ তৈরি</text>
+<rect x="34" y="665" width="206" height="42" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="137" y="690.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">নোটিফিকেশন + পরিশোধ স্লিপ</text>
+<text x="1034" y="248" text-anchor="middle" class="el">না</text>
+<text x="924" y="331" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="1034" y="408" text-anchor="middle" class="el">না</text>
+<text x="924" y="491" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="1034" y="556.5" text-anchor="middle" class="el">হ্যাঁ</text>
+<text x="924" y="627.5" text-anchor="start" class="el">না</text>
+<text x="1059" y="678" text-anchor="middle" class="el">Release</text>
+</svg>
+  </div>
+</section>
+<section class="phase" id="p7">
+  <div class="ph-head"><span class="num">৭</span><div><h2>সমাপ্তি, লার্নিং রিপোর্ট ও সনদ</h2><p>গ্রেড (৩টি মূল্যায়নের গড়): ৯০%+ Outstanding · ৮০%+ Excellent · ৬৫%+ Good · ৫০%+ Satisfactory · ৫০%-এর নিচে Not certified</p></div></div>
+  <div class="card">
+<svg viewBox="0 0 1570 909" role="img" aria-label="সমাপ্তি, লার্নিং রিপোর্ট ও সনদ">
+<rect x="20" y="0" width="360" height="909" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-opacity=".45"/>
+<rect x="20" y="0" width="360" height="64" rx="14" fill="#2563eb"/>
+<rect x="20" y="50" width="360" height="14" fill="#2563eb"/>
+<text x="200" y="28" text-anchor="middle" class="lh">STUDENT / TRAINEE</text>
+<text x="200" y="49" text-anchor="middle" class="ls">শিক্ষার্থী (প্রশিক্ষণার্থী)</text>
+<rect x="410" y="0" width="360" height="909" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-opacity=".45"/>
+<rect x="410" y="0" width="360" height="64" rx="14" fill="#7c3aed"/>
+<rect x="410" y="50" width="360" height="14" fill="#7c3aed"/>
+<text x="590" y="28" text-anchor="middle" class="lh">TRAINER</text>
+<text x="590" y="49" text-anchor="middle" class="ls">বিশ্ববিদ্যালয়ের শিক্ষক · কোঅর্ডিনেটর</text>
+<rect x="800" y="0" width="360" height="909" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-opacity=".45"/>
+<rect x="800" y="0" width="360" height="64" rx="14" fill="#c2410c"/>
+<rect x="800" y="50" width="360" height="14" fill="#c2410c"/>
+<text x="980" y="28" text-anchor="middle" class="lh">ADMIN</text>
+<text x="980" y="49" text-anchor="middle" class="ls">কমিশন · হিসাব শাখা</text>
+<rect x="1190" y="0" width="360" height="909" rx="14" fill="#ecfdf5" stroke="#047857" stroke-opacity=".45"/>
+<rect x="1190" y="0" width="360" height="64" rx="14" fill="#047857"/>
+<rect x="1190" y="50" width="360" height="14" fill="#047857"/>
+<text x="1370" y="28" text-anchor="middle" class="lh">MONITOR</text>
+<text x="1370" y="49" text-anchor="middle" class="ls">একাডেমিয়া / ইন্ডাস্ট্রির বিশেষজ্ঞ</text>
+<path d="M814,123 H137 V211" class="ln" marker-end="url(#arr)"/>
+<path d="M240,244 H422" class="ln" marker-end="url(#arr)"/>
+<path d="M630,244 H656" class="ln" marker-end="url(#arr)"/>
+<path d="M708,224 V182 H177 V211" class="ln dash" marker-end="url(#arr)"/>
+<path d="M527,290 V332" class="ln" marker-end="url(#arr)"/>
+<path d="M527,376 V418" class="ln" marker-end="url(#arr)"/>
+<path d="M527,482 V547 H812" class="ln" marker-end="url(#arr)"/>
+<path d="M917,568 V610" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,683.5 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,755 V797" class="ln" marker-end="url(#arr)"/>
+<path d="M814,840 H242" class="ln" marker-end="url(#arr)"/>
+<rect x="814" y="92" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="117.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ব্যাচ Completed;</text>
+<text x="917" y="137.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">প্রশিক্ষণার্থীরা Completed</text>
+<rect x="34" y="213" width="206" height="62" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.4"/>
+<text x="137" y="238.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">লার্নিং রিপোর্ট বা ছোট প্রজেক্ট</text>
+<text x="137" y="258.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">শেষের ১৫ কর্মদিবসের মধ্যে</text>
+<polygon points="527,198 630,244 527,290 424,244" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="527" y="238.63240000000002" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">কোঅর্ডিনেটর: রিপোর্ট</text>
+<text x="527" y="257.80240000000003" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">ঠিক আছে?</text>
+<rect x="658" y="224" width="100" height="40" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="708" y="247.905" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">সংশোধন চান</text>
+<rect x="424" y="334" width="206" height="42" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="359.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">রিপোর্ট গৃহীত ✓</text>
+<rect x="424" y="420" width="206" height="62" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="445.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">চূড়ান্ত মূল্যায়ন রিপোর্ট</text>
+<text x="527" y="465.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">সুপারিশসহ, প্রশিক্ষণ শেষের পর</text>
+<rect x="814" y="526" width="206" height="42" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="551.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Issue outcome</text>
+<polygon points="917,612 1020,683.5 917,755 814,683.5" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="658.9624" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">উপস্থিতি ≥ ৮০%,</text>
+<text x="917" y="678.1324" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">রিপোর্ট গৃহীত,</text>
+<text x="917" y="697.3023999999999" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">চূড়ান্ত রিপোর্ট জমা,</text>
+<text x="917" y="716.4724" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">গড় ≥ ৫০%?</text>
+<rect x="1048" y="645.5" width="100" height="76" rx="38" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="1098" y="669.655" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Not</text>
+<text x="1098" y="687.405" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">certified,</text>
+<text x="1098" y="705.155" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">কারণসহ</text>
+<rect x="814" y="799" width="206" height="82" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="917" y="824.4935999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Certified</text>
+<text x="917" y="844.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">গ্রেড + সনদ নম্বর</text>
+<text x="917" y="864.2535999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">(UGC-SSK-…)</text>
+<rect x="34" y="819" width="206" height="42" rx="21" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="137" y="844.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">সনদ ও গ্রেড দেখে ✓</text>
+<text x="475.5" y="115" text-anchor="middle" class="el">প্রশিক্ষণ শেষ</text>
+<text x="332" y="236" text-anchor="middle" class="el">কোঅর্ডিনেটরের কাছে</text>
+<text x="644" y="236" text-anchor="middle" class="el">না</text>
+<text x="482.5" y="175" text-anchor="middle" class="el">আবার জমা</text>
+<text x="534" y="307" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="1034" y="675.5" text-anchor="middle" class="el">না</text>
+<text x="924" y="772" text-anchor="start" class="el">হ্যাঁ</text>
+<text x="527" y="832" text-anchor="middle" class="el">নোটিফিকেশন</text>
+</svg>
+  </div>
+</section>
+<section class="phase" id="p8">
+  <div class="ph-head"><span class="num">৮</span><div><h2>সম্মানী (Trainer, কোঅর্ডিনেটর, বিশেষজ্ঞ)</h2><p>হার সরকারি নির্দেশনা অনুযায়ী কমিশন ঠিক করে। হার ০ থাকলে পরিশোধ করা যায় না; প্রতিটি কাজের সম্মানী একবারই দেওয়া হয়।</p></div></div>
+  <div class="card">
+<svg viewBox="0 0 1570 722" role="img" aria-label="সম্মানী (Trainer, কোঅর্ডিনেটর, বিশেষজ্ঞ)">
+<rect x="20" y="0" width="360" height="722" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-opacity=".45"/>
+<rect x="20" y="0" width="360" height="64" rx="14" fill="#2563eb"/>
+<rect x="20" y="50" width="360" height="14" fill="#2563eb"/>
+<text x="200" y="28" text-anchor="middle" class="lh">STUDENT / TRAINEE</text>
+<text x="200" y="49" text-anchor="middle" class="ls">শিক্ষার্থী (প্রশিক্ষণার্থী)</text>
+<rect x="410" y="0" width="360" height="722" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-opacity=".45"/>
+<rect x="410" y="0" width="360" height="64" rx="14" fill="#7c3aed"/>
+<rect x="410" y="50" width="360" height="14" fill="#7c3aed"/>
+<text x="590" y="28" text-anchor="middle" class="lh">TRAINER</text>
+<text x="590" y="49" text-anchor="middle" class="ls">বিশ্ববিদ্যালয়ের শিক্ষক · কোঅর্ডিনেটর</text>
+<rect x="800" y="0" width="360" height="722" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-opacity=".45"/>
+<rect x="800" y="0" width="360" height="64" rx="14" fill="#c2410c"/>
+<rect x="800" y="50" width="360" height="14" fill="#c2410c"/>
+<text x="980" y="28" text-anchor="middle" class="lh">ADMIN</text>
+<text x="980" y="49" text-anchor="middle" class="ls">কমিশন · হিসাব শাখা</text>
+<rect x="1190" y="0" width="360" height="722" rx="14" fill="#ecfdf5" stroke="#047857" stroke-opacity=".45"/>
+<rect x="1190" y="0" width="360" height="64" rx="14" fill="#047857"/>
+<rect x="1190" y="50" width="360" height="14" fill="#047857"/>
+<text x="1370" y="28" text-anchor="middle" class="lh">MONITOR</text>
+<text x="1370" y="49" text-anchor="middle" class="ls">একাডেমিয়া / ইন্ডাস্ট্রির বিশেষজ্ঞ</text>
+<path d="M917,174 V322" class="ln" marker-end="url(#arr)"/>
+<path d="M527,280 V355 H812" class="ln" marker-end="url(#arr)"/>
+<path d="M1307,270 V355 H1022" class="ln" marker-end="url(#arr)"/>
+<path d="M917,386 V428" class="ln" marker-end="url(#arr)"/>
+<path d="M1020,476 H1046" class="ln" marker-end="url(#arr)"/>
+<path d="M917,522 V564" class="ln" marker-end="url(#arr)"/>
+<path d="M917,608 V673 H632" class="ln" marker-end="url(#arr)"/>
+<path d="M917,608 V673 H1202" class="ln" marker-end="url(#arr)"/>
+<rect x="814" y="92" width="206" height="82" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="117.4936" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">Honorarium → হার ঠিক করে</text>
+<text x="917" y="137.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">প্রতি সেশন, প্রতি গ্রুপ, প্রতি</text>
+<text x="917" y="157.2536" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ভিজিট</text>
+<rect x="424" y="218" width="206" height="62" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+<text x="527" y="243.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">সেশন নেওয়া হয় (Held);</text>
+<text x="527" y="263.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">কোঅর্ডিনেটর গ্রুপ পরিচালনা করেন</text>
+<rect x="1204" y="228" width="206" height="42" rx="10" fill="#ffffff" stroke="#047857" stroke-width="1.4"/>
+<text x="1307" y="253.3736" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">ভিজিট রিপোর্ট জমা</text>
+<rect x="814" y="324" width="206" height="62" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="349.4336" text-anchor="middle" class="bx" style="font-size:14px;font-weight:700">বকেয়া তালিকা (Due)</text>
+<text x="917" y="369.3136" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">হয়ে যাওয়া কাজ থেকে হিসাব</text>
+<polygon points="917,430 1020,476 917,522 814,476" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="917" y="480.2174" text-anchor="middle" class="bx" style="font-size:13.5px;font-weight:600">হার সেট আছে?</text>
+<rect x="1048" y="447" width="100" height="58" rx="29" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text x="1098" y="471.03" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">Rate not set</text>
+<text x="1098" y="488.78" text-anchor="middle" class="bx" style="font-size:12.5px;font-weight:500">— আগে হার দিন</text>
+<rect x="814" y="566" width="206" height="42" rx="10" fill="#ffffff" stroke="#c2410c" stroke-width="1.4"/>
+<text x="917" y="591.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:500">Pay → পরিশোধ স্লিপ</text>
+<rect x="424" y="652" width="206" height="42" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="527" y="677.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">নিজের সম্মানী ও স্লিপ দেখেন</text>
+<rect x="1204" y="652" width="206" height="42" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.4"/>
+<text x="1307" y="677.3735999999999" text-anchor="middle" class="bx" style="font-size:14px;font-weight:600">নিজের সম্মানী ও স্লিপ দেখেন</text>
+<text x="1034" y="468" text-anchor="middle" class="el">না</text>
+<text x="924" y="539" text-anchor="start" class="el">হ্যাঁ</text>
+</svg>
+  </div>
+</section>
+  <footer><b>সিস্টেম (ASP.NET API + SQL Server):</b> প্রতিটি কাজে রোলের অনুমতি যাচাই হয়; কোঅর্ডিনেটর ও Trainer শুধু নিজের বিশ্ববিদ্যালয় গ্রুপ দেখেন · নীতিমালার নিয়ম সার্ভারে চলে · প্রতিটি ধাপে সংশ্লিষ্ট ব্যক্তি নোটিফিকেশন পান এবং অডিট লগে লেখা হয় · আসন (৩০), বছরে ২ ব্যাচ, ৩ মাস, ৪৮ ঘণ্টা, ৫,০০০৳ ভাতা, ৮০% উপস্থিতি, পাস নম্বর ও গ্রেডের সীমা ডেটাবেসে সেট করা।</footer>
+</main>
+</body>
+</html>

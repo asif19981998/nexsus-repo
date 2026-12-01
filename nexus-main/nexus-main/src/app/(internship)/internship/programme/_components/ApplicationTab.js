@@ -9,6 +9,7 @@ import { P } from "@/lib/internshipPermissions";
 import { formatDate } from "@/lib/formatters";
 import { AttachedDocuments } from "@/components/documents/AttachedDocuments";
 import { cn } from "@/lib/cn";
+import { renderClauses } from "@/components/ui/clauseText";
 
 const STEPS = ["Submitted", "Shortlisted", "Test done", "Selected", "Active", "Completed", "Certified"];
 
@@ -135,8 +136,8 @@ export function ApplicationTab({ app, onChange }) {
             <span>
               {app.status === "Rejected" && `Not successful: ${app.rejectionReason || "no reason recorded"}.`}
               {app.status === "Withdrawn" && "You withdrew this application. You can apply to a later batch."}
-              {app.status === "Terminated" && `Internship terminated: ${app.internship?.outcome?.reasons?.join(" ") || ""}`}
-              {app.status === "Not certified" && `No certificate: ${app.internship?.outcome?.reasons?.join(" ") || ""}`}
+              {app.status === "Terminated" && renderClauses(`Internship terminated: ${app.internship?.outcome?.reasons?.join(" ") || ""}`)}
+              {app.status === "Not certified" && renderClauses(`No certificate: ${app.internship?.outcome?.reasons?.join(" ") || ""}`)}
             </span>
           </p>
         ) : (
@@ -164,7 +165,7 @@ export function ApplicationTab({ app, onChange }) {
                   : "—"}
               </span>
             </Fact>
-            <Fact label="Eligible as">{app.basis || "—"}</Fact>
+            <Fact label="Eligible as">{renderClauses(app.basis || "—")}</Fact>
           </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Statement of purpose</p>
@@ -194,7 +195,7 @@ export function ApplicationTab({ app, onChange }) {
                   <StatusBadge status={h.status} />
                   <span className="text-xs text-secondary">{formatDate(h.at, "dd MMM yyyy, hh:mm a")}</span>
                 </div>
-                {h.note ? <p className="mt-1 text-secondary">{h.note}</p> : null}
+                {h.note ? <p className="mt-1 text-secondary">{renderClauses(h.note)}</p> : null}
               </li>
             ))}
           </ol>

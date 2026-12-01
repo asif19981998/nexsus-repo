@@ -4,14 +4,17 @@ import Link from "next/link";
 import { useState } from "react";
 import { AlertTriangle, Award, CalendarCheck, ClipboardList, Receipt, RefreshCw, Smartphone, Wallet } from "lucide-react";
 import { Badge, Button, DataTable, Input, Modal, Progress, StatCard, StatusBadge, Tab, TabList, TabPanel, Tabs, Textarea } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
 import { AttendanceRegister, PaymentSlipModal, attendanceLabel, deductionLabel, monthLabel, scoresLabel } from "@/components/domain/PaymentSlip";
+import { PaymentDetails } from "@/components/domain/Payout";
 import { useAction, useSession } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { LEAVE_TONE, P } from "@/lib/internshipPermissions";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { MonthlyTab } from "../../attendance/_components/MonthlyTab";
 import { duration } from "../../attendance/_components/DailyTab";
+import { renderClauses } from "@/components/ui/clauseText";
 
 function Card({ title, aside, children }) {
   return (
@@ -167,7 +170,9 @@ export function InternshipTab({ app, onChange, onRefresh }) {
         <StatCard
           label="Certificate"
           value={it.certificate ? it.certificate.grade : it.outcome ? it.outcome.result : "Not yet"}
-          hint={it.certificate ? `No. ${it.certificate.number}` : "Issued after completion (cl.15)"}
+          hint={it.certificate ? `No. ${it.certificate.number}` : "Issued after completion"}
+          clause="cl.15"
+          clauseScheme="internship"
           icon={<Award className="h-5 w-5" />}
           tone="violet"
         />
@@ -220,7 +225,16 @@ export function InternshipTab({ app, onChange, onRefresh }) {
               { key: "ded", label: "Deduction", render: (b) => deductionLabel(b) },
               { key: "net", label: "Net", render: (b) => (b.net == null ? "—" : <strong>{formatCurrency(b.net)}</strong>) },
               { key: "score", label: "Review", render: (b) => (b.score != null ? <Badge tone="green">{b.score}/100</Badge> : "—") },
-              { key: "status", label: "Status", render: (b) => <StatusBadge status={b.status} /> },
+              {
+                key: "status",
+                label: "Status",
+                render: (b) => (
+                  <div className="space-y-1">
+                    <StatusBadge status={b.status} />
+                    {b.status === "Paid" ? <PaymentDetails payment={b.payment} /> : null}
+                  </div>
+                ),
+              },
               {
                 key: "act",
                 label: "",
@@ -253,7 +267,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
             ]}
           />
           {it.bills.some((b) => b.status === "Withheld") ? (
-            <p className="text-xs text-secondary">The last month is released after your final report is accepted (cl.11 ট).</p>
+            <p className="text-xs text-secondary">The last month is released after your final report is accepted. <ClauseInfo scheme="internship" clause="cl.11 ট" /></p>
           ) : null}
         </TabPanel>
 
@@ -275,7 +289,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
             </div>
             {sum.belowMin ? (
               <p role="alert" className="rounded-xl bg-red-50 p-3 text-danger">
-                Your attendance is below {policy.minAttendancePct}%. Without it you cannot receive a certificate (cl.11 ঞ).
+                Your attendance is below {policy.minAttendancePct}%. Without it you cannot receive a certificate. <ClauseInfo scheme="internship" clause="cl.11 ঞ" />
               </p>
             ) : null}
           </Card>
@@ -337,7 +351,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
 
         <TabPanel value="report">
           <Card
-            title="Final report (cl.11 ট)"
+            title={<>Final report <ClauseInfo scheme="internship" clause="cl.11 ট" note="Due within 15 working days of the end." /></>}
             aside={
               <span className="text-xs text-secondary">
                 Due {formatDate(it.reportDeadline)} ({policy.reportWorkingDays} working days after the end date)
@@ -384,11 +398,11 @@ export function InternshipTab({ app, onChange, onRefresh }) {
               <Fact label="Batch">{app.batchName}</Fact>
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Your tasks (cl.13)</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Your tasks <ClauseInfo scheme="internship" clause="cl.13" /></p>
               <p className="mt-1 text-secondary">{it.tasks}</p>
             </div>
           </Card>
-          <Card title="Departments so far (cl.12)">
+          <Card title={<>Departments so far <ClauseInfo scheme="internship" clause="cl.12" note="Department placement and transfers." /></>}>
             <ol className="space-y-3 border-l-2 border-nexus-600/40 pl-4">
               {it.placements.map((p, i) => (
                 <li key={`${p.from}-${i}`} className="relative">
@@ -399,7 +413,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
                   </p>
                   <p className="text-xs text-secondary">
                     From {formatDate(p.from)}
-                    {p.note ? ` · ${p.note}` : ""}
+                    {p.note ? <> · {renderClauses(p.note)}</> : ""}
                   </p>
                 </li>
               ))}
@@ -409,7 +423,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
 
         {it.certificate ? (
           <TabPanel value="certificate">
-            <Card title="Certificate (cl.15)" aside={<Badge tone="green">{it.certificate.grade}</Badge>}>
+            <Card title={<>Certificate <ClauseInfo scheme="internship" clause="cl.15" note="Graded on attendance, report and evaluation." /></>} aside={<Badge tone="green">{it.certificate.grade}</Badge>}>
               <p className="text-secondary">
                 Issued {formatDate(it.certificate.issuedAt)} · no. {it.certificate.number}
               </p>
@@ -433,7 +447,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
               hint={`At least ${policy.minMonthlyReportLength} characters · ${monthReport.trim().length}/${policy.maxMonthlyReportLength}`}
             />
             <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-secondary">Attendance register attached to this bill (cl.11 জ)</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-secondary">Attendance register attached to this bill <ClauseInfo scheme="internship" clause="cl.11 জ" /></p>
               <AttendanceRegister days={month.register} />
             </div>
             <p className="text-xs text-secondary">

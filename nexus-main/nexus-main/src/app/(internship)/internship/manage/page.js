@@ -3,6 +3,7 @@
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PageHeader, Tab, TabList, TabPanel, Tabs } from "@/components/ui";
+import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { NoAccess } from "@/components/layout/InternshipShell";
 import { useSession } from "@/hooks/useApi";
 import { MANAGE_TABS, P, allowed } from "@/lib/internshipPermissions";
@@ -47,7 +48,7 @@ function ManageInternship() {
         title={mentorOnly ? "My interns" : "UGC Internship Programme"}
         description={
           mentorOnly
-            ? "Interns placed under your supervision: attendance, leave, final report and evaluation (cl.14)."
+            ? <>Interns placed under your supervision: attendance, leave, final report and evaluation. <ClauseInfo scheme="internship" clause="cl.14" /></>
             : "Interns hosted inside UGC under the UGC Internship Policy: batches, selection, placement, attendance, allowance and certificates."
         }
       />

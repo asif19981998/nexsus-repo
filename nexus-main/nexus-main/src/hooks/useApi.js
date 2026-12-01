@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/useAuthStore";
+import { renderClauses } from "@/components/ui/clauseText";
 
 /**
  * Loads `path` from the API and reloads when it changes. Pass null to skip.
@@ -46,7 +47,7 @@ export function useAction() {
       if (okMessage) toast.success(okMessage);
       return result ?? true;
     } catch (error) {
-      if (!silentError) toast.error(error.message || "Action failed");
+      if (!silentError) toast.error(renderClauses(error.message || "Action failed"));
       if (silentError) throw error;
       return null;
     } finally {

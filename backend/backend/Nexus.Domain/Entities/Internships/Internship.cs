@@ -98,7 +98,7 @@ public class AttendanceRecord
 /// the mentor or department evaluates it, then the allowance is paid and a slip issued.
 /// Amounts are computed from attendance until payment, when the paid amount is fixed.
 /// </summary>
-public class AllowanceBill
+public class AllowanceBill : IPaymentRecord
 {
     public const int MinReportLength = 30;
     public const int MaxReportLength = 4000;
@@ -139,6 +139,14 @@ public class AllowanceBill
     /// <summary>The net amount at the time of payment.</summary>
     public int? PaidAmount { get; set; }
     public string? SlipNumber { get; set; }
+
+    public string? PaidVia { get; set; }
+    public string? PaidTo { get; set; }
+    public string? PaidToMasked { get; set; }
+    public string? TransactionRef { get; set; }
+    public string? ProofStoredName { get; set; }
+    public string? ProofFileName { get; set; }
+    public string? ProofContentType { get; set; }
 
     /// <summary>Unique per internship and month, e.g. ALW-202703-00012.</summary>
     public static string SlipNumberFor(long internshipId, string month) => $"ALW-{month.Replace("-", "")}-{internshipId:D5}";

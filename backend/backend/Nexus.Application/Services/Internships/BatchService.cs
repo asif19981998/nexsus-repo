@@ -55,7 +55,7 @@ public sealed class BatchService(
             if (string.IsNullOrWhiteSpace(r.OverrideReason))
                 throw new BadRequestException(check.NeedsOverride[0], "needs_override", check.NeedsOverride);
             if (!await permissions.HasAsync(Permissions.BatchOverride))
-                throw new ForbiddenException("You do not have permission to override the cl.6 limits.");
+                throw new ForbiddenException("You do not have permission to override the seat and batch limits (cl.6).");
         }
 
         var year = check.Year!.Value;
@@ -138,7 +138,7 @@ public sealed class BatchService(
             {
                 if (reason is null) throw new BadRequestException(check.NeedsOverride[0], "needs_override", check.NeedsOverride);
                 if (!await permissions.HasAsync(Permissions.BatchOverride))
-                    throw new ForbiddenException("You do not have permission to override the cl.6 limits.");
+                    throw new ForbiddenException("You do not have permission to override the seat and batch limits (cl.6).");
                 batch.OverrideReason = reason;
                 batch.OverrideLimits = string.Join('\n', check.NeedsOverride);
                 batch.OverrideById = me.UserId;
