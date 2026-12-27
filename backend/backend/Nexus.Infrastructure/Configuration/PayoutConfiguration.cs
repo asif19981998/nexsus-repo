@@ -24,6 +24,7 @@ public static class PaymentRecordConfiguration
     /// <summary>The columns every paid row keeps about where the money went (<see cref="IPaymentRecord"/>).</summary>
     public static void ConfigurePaymentRecord<T>(this EntityTypeBuilder<T> b) where T : class, IPaymentRecord
     {
+        b.Property(x => x.ApprovedByName).HasMaxLength(150);
         b.Property(x => x.PaidVia).HasMaxLength(20);
         b.Property(x => x.PaidTo).HasMaxLength(IPaymentRecord.MaxPaidToLength);
         b.Property(x => x.PaidToMasked).HasMaxLength(IPaymentRecord.MaxPaidToLength);

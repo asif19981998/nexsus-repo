@@ -23,7 +23,7 @@ public sealed record ProgrammeFactDto(string Label, string Value);
 // ---------- setup ----------
 
 public sealed record SoftSkillPolicyDto(
-    int SeatsPerUniversity, int MaxBatchesPerYear, int MinStudyYear, int MaxStudyYear, int DurationMonths, int TotalHours,
+    int MinStudyYear, int MaxStudyYear, int DurationMonths, int TotalHours,
     decimal MonthlyStipend, int MinAttendancePct, int? StipendMinAttendancePct, bool ApprovedLeaveCountsAsPresent,
     int ReportWorkingDays, int AssessmentMaxMarks, int AssessmentPassMarks,
     int MinStatementLength, int MinReportLength, int MinFinalReportLength,
@@ -48,9 +48,11 @@ public sealed record UniversityGroupSummaryDto(
     UniversityDto University, int Capacity, int Taken, int Left, PersonRefDto? Coordinator, string? Venue, string? OverrideReason,
     bool FinalReportSubmitted);
 
+/// <summary>InstitutionId and Institution are set on a batch an institution opened for its own students.</summary>
 public sealed record SoftSkillBatchDto(
     long Id, string Code, string Name, int Year, string Status, DateOnly ApplyFrom, DateOnly ApplyTo, DateOnly StartDate, DateOnly EndDate,
-    string? Note, string? OverrideReason, IReadOnlyList<UniversityGroupSummaryDto> UniversityGroups, int Capacity, int Taken);
+    decimal MonthlyStipend, string? Note, string? OverrideReason, IReadOnlyList<UniversityGroupSummaryDto> UniversityGroups, int Capacity, int Taken,
+    long? InstitutionId, string? Institution);
 
 public sealed class CreateSoftSkillBatchRequest
 {
@@ -58,18 +60,20 @@ public sealed class CreateSoftSkillBatchRequest
     public DateOnly? ApplyFrom { get; set; }
     public DateOnly? ApplyTo { get; set; }
     public DateOnly? StartDate { get; set; }
+    /// <summary>BDT per month passed for each trainee of the batch, whole taka.</summary>
+    public decimal? MonthlyStipend { get; set; }
     public string? Note { get; set; }
 
-    /// <summary>Required when the batch exceeds the batches-per-year limit (cl.6 গ).</summary>
-    public string? OverrideReason { get; set; }
+    /// <summary>Seats each chosen university starts with. Required when any university is chosen.</summary>
+    public int? SeatsPerUniversity { get; set; }
 
-    /// <summary>Universities taking part; each gets a university group with the policy's seats.</summary>
+    /// <summary>Universities taking part; each gets a university group.</summary>
     public List<long> UniversityIds { get; set; } = [];
 }
 
 /// <summary>
 /// Edit a batch's own fields (universities are managed separately). Everything while Draft or Applications open;
-/// not the application window once selection starts; only name and note once it is running. Completed and
+/// not the application window once selection starts; only name, note and monthly stipend (for the months not paid yet) once it is running. Completed and
 /// cancelled batches are read-only.
 /// </summary>
 public sealed class UpdateSoftSkillBatchRequest
@@ -78,22 +82,18 @@ public sealed class UpdateSoftSkillBatchRequest
     public DateOnly? ApplyFrom { get; set; }
     public DateOnly? ApplyTo { get; set; }
     public DateOnly? StartDate { get; set; }
+    /// <summary>BDT per month passed for each trainee of the batch, whole taka.</summary>
+    public decimal? MonthlyStipend { get; set; }
     public string? Note { get; set; }
-
-    /// <summary>Required when moving the batch to a year that is already at the batches-per-year limit (cl.6 গ).</summary>
-    public string? OverrideReason { get; set; }
 }
 
 public sealed class UniversityGroupRequest
 {
     public long? UniversityId { get; set; }
 
-    /// <summary>Seats; the policy's seats per university when empty.</summary>
+    /// <summary>Seats. Required when adding a university; empty keeps the seats when editing one.</summary>
     public int? Capacity { get; set; }
     public string? Venue { get; set; }
-
-    /// <summary>Required when the capacity is above the policy's seats per university (cl.6 গ).</summary>
-    public string? OverrideReason { get; set; }
 }
 
 public sealed class SetCoordinatorRequest
@@ -106,8 +106,8 @@ public sealed class SetCoordinatorRequest
 public sealed record SoftSkillEligibilityDto(bool Eligible, string? Basis, IReadOnlyList<EligibilityRule> Rules, UniversityDto? University);
 
 public sealed record OpenBatchDto(
-    long BatchId, string Code, string Name, DateOnly ApplyFrom, DateOnly ApplyTo, DateOnly StartDate, DateOnly EndDate,
-    long? UniversityGroupId, string? University, int? SeatsLeft, string? Venue);
+    long BatchId, string Code, string Name, DateOnly ApplyFrom, DateOnly ApplyTo, DateOnly StartDate, DateOnly EndDate, decimal MonthlyStipend,
+    long? UniversityGroupId, string? University, int? SeatsLeft, int? Capacity, string? Venue);
 
 public sealed record SoftSkillApplicationListItemDto(
     long Id, long BatchId, string BatchCode, string BatchName, long UniversityGroupId, string University, PersonDto Student,
@@ -312,11 +312,11 @@ public sealed class FinalReportRequest
 public sealed record StipendRowDto(
     long TraineeId, string Student, string University, string BatchCode, int No, string Status, int Amount, string? Reason,
     decimal? Marks, int? MaxMarks, int MonthAttendancePct, DateTime? PaidAt, string? PaidBy, string? SlipNumber,
-    long PayeeId, string? PayoutTo, PaymentInfo? Payment);
+    long PayeeId, string? PayoutTo, PaymentInfo? Payment, ApprovalInfo? Approval);
 
 public sealed record SoftSkillOverviewDto(
     int OpenBatches, int UniversityGroups, int SeatsLeft, int ApplicationsToScreen, int ActiveTrainees, int TrainersPending,
-    int StipendsReady, int Certified, IReadOnlyList<FunnelDto> Funnel);
+    int StipendsReady, int StipendsToApprove, int Certified, IReadOnlyList<FunnelDto> Funnel);
 
 // ---------- monitoring (cl.14 ঘ) ----------
 
@@ -361,7 +361,7 @@ public sealed record UniversityGroupHealthDto(
 public sealed record HonorariumRowDto(
     string Kind, long SourceId, PersonRefDto Person, string Role, long UniversityGroupId, string University, string BatchCode,
     DateOnly Date, string Description, int Amount, string Status, DateTime? PaidAt, string? PaidBy, string? SlipNumber,
-    string? PayoutTo = null, PaymentInfo? Payment = null);
+    string? PayoutTo = null, PaymentInfo? Payment = null, ApprovalInfo? Approval = null);
 
 public sealed record HonorariumRatesDto(decimal TrainerPerSession, decimal CoordinatorPerUniversityGroup, decimal ExpertPerVisit);
 

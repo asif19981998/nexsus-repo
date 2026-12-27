@@ -21,6 +21,12 @@ public interface IDocumentService
     /// <summary>Adds a document, or replaces the current one of the same type with a new version.</summary>
     Task<MyDocumentDto> UploadAsync(long documentTypeId, IncomingFile file);
 
+    /// <summary>
+    /// The signed-in Institution account adds a document for one of its own students. It is verified at once when the
+    /// account may verify documents; otherwise it waits for the institution's account.
+    /// </summary>
+    Task<MyDocumentDto> UploadForStudentAsync(long studentId, long documentTypeId, IncomingFile file);
+
     Task DeleteMineAsync(long documentId);
 
     /// <summary>A document's file, for its owner or a reviewer.</summary>
@@ -39,7 +45,7 @@ public interface IDocumentService
 
     // ---------- review (institution) ----------
 
-    /// <summary>The signed-in Institution account's queue: its students' university documents. Status: Submitted, Verified, Rejected or null for all.</summary>
+    /// <summary>The signed-in Institution account's queue: its students' documents. Status: Submitted, Verified, Rejected or null for all.</summary>
     Task<InstitutionQueueDto> ListInstitutionQueueAsync(string? status);
 }
 
@@ -48,8 +54,8 @@ public interface IDocumentService
 /// Files go to private storage; only <see cref="OpenFileAsync"/> hands them out, after checking who asks.
 /// </summary>
 public sealed class DocumentService(
-    IUnitOfWork uow, ICurrentUserService me, IPermissionService permissions, IDocumentStorage storage, IAuditService audit,
-    INotificationService notify, IClock clock) : IDocumentService
+    IUnitOfWork uow, ICurrentUserService me, IPermissionService permissions, IDocumentStorage storage, 
+    INotificationService notify, IClock clock, IInstitutionScope scope) : IDocumentService
 {
     public async Task<List<DocumentTypeDto>> ListTypesAsync()
     {
@@ -60,11 +66,22 @@ public sealed class DocumentService(
     public async Task<List<MyDocumentDto>> ListMineAsync() =>
         (await uow.Documents.ListCurrentForUserAsync(me.RequireUserId())).Select(ToDto).ToList();
 
-    public async Task<MyDocumentDto> UploadAsync(long documentTypeId, IncomingFile file)
+    public Task<MyDocumentDto> UploadAsync(long documentTypeId, IncomingFile file) => StoreAsync(me.RequireUserId(), documentTypeId, file, null);
+
+    public async Task<MyDocumentDto> UploadForStudentAsync(long studentId, long documentTypeId, IncomingFile file)
     {
-        var userId = me.RequireUserId();
+        await permissions.RequireAsync(Permissions.InstitutionStudentsManage);
+        var institution = await uow.Users.GetInstitutionIdAsync(me.RequireUserId()) is { } iid ? await uow.Universities.GetByIdAsync(iid) : null;
+        if (institution is not { IsActive: true }) throw new ForbiddenException("This account is not linked to an active institution.");
+        if (!await uow.Users.IsStudentOfInstitutionAsync(studentId, institution.Id)) throw new NotFoundException("Student", studentId);
+        return await StoreAsync(studentId, documentTypeId, file, institution);
+    }
+
+    /// <param name="supplier">The institution adding the file for its student; null when the owner uploads it.</param>
+    private async Task<MyDocumentDto> StoreAsync(long userId, long documentTypeId, IncomingFile file, Domain.Entities.Setup.University? supplier)
+    {
         var type = await uow.DocumentTypes.GetByIdAsync(documentTypeId);
-        if (type is null || !type.IsActive) throw new BadRequestException("Choose a document type.");
+        if (type is null || !type.IsActive || (supplier is not null && !type.ReviewedByInstitution)) throw new BadRequestException("Choose a document type.");
 
         var (extension, contentType) = await CheckFileAsync(type, file);
         var previous = await uow.Documents.GetCurrentTrackedAsync(userId, type.Id);
@@ -72,8 +89,10 @@ public sealed class DocumentService(
         string stored;
         await using (var content = file.Open()) stored = await storage.SaveAsync(content, extension);
 
-        // A university-issued document goes to the student's university when it can review; otherwise to the Commission.
-        var reviewerInstitutionId = type.ReviewedByInstitution ? await uow.Documents.InstitutionReviewerForAsync(userId) : null;
+        var verified = supplier is not null && await permissions.HasAsync(Permissions.InstitutionDocumentsReview);
+
+        // A student's document goes to their university when it can review; otherwise to the Commission.
+        var reviewerInstitutionId = supplier is not null ? supplier.Id : type.ReviewedByInstitution ? await uow.Documents.InstitutionReviewerForAsync(userId) : null;
 
         var doc = new UserDocument
         {
@@ -86,6 +105,7 @@ public sealed class DocumentService(
             ContentType = contentType,
             SizeBytes = file.Length,
         };
+        if (verified) Review(doc, DocumentStatus.Verified, null);
         // A version an application was sent with stays (no longer current); any other old version goes.
         var keepPrevious = previous is not null && await uow.Documents.IsAttachedAsync(previous.Id);
         try
@@ -96,8 +116,14 @@ public sealed class DocumentService(
                 else uow.Documents.Remove(previous);
             }
             await uow.Documents.AddAsync(doc);
-            await audit.LogAsync(previous is null ? "document.upload" : "document.replace", "UserDocument", null, $"{type.Code} v{doc.Version}: {doc.FileName}");
-            if (reviewerInstitutionId is { } iid)
+            if (supplier is not null && !verified)
+                await notify.NotifyAsync(userId, $"{type.Name} added", $"{supplier.Name} added your {type.Name}. It waits for verification.", Links.MyDocuments);
+            if (verified)
+            {
+                if (type.IsIdentity) await MarkIdentityVerifiedAsync(userId, type, doc.Version);
+                await notify.NotifyAsync(userId, $"{type.Name} added", $"{supplier!.Name} added your {type.Name} and verified it.", Links.MyDocuments);
+            }
+            else if (reviewerInstitutionId is { } iid)
                 foreach (var reviewer in await uow.Users.ListInstitutionReviewerIdsAsync(iid))
                     await notify.NotifyAsync(reviewer, $"{type.Name} to verify", $"{me.FullName} uploaded a {type.Name.ToLowerInvariant()} for verification.", Links.Verification);
             await uow.SaveChangesAsync();
@@ -126,7 +152,6 @@ public sealed class DocumentService(
         var keep = await uow.Documents.IsAttachedAsync(doc.Id);
         if (keep) doc.IsCurrent = false;
         else uow.Documents.Remove(doc);
-        await audit.LogAsync("document.delete", "UserDocument", doc.Id, $"v{doc.Version}: {doc.FileName}{(keep ? " (kept for past applications)" : "")}");
         await uow.SaveChangesAsync();
         if (!keep) storage.Delete(doc.StoredName);
     }
@@ -135,11 +160,9 @@ public sealed class DocumentService(
     {
         var userId = me.RequireUserId();
         var doc = await uow.Documents.GetByIdAsync(documentId);
-        // Someone else's document looks the same as a missing one. Reviewers of users see every document;
-        // reviewers of applications see the versions sent with an application.
+        // Someone else's document looks the same as a missing one. Who may view users sees every document.
         if (doc is null || (doc.UserId != userId && !await permissions.HasAsync(Permissions.UsersView)
-                && !(await permissions.HasAsync(Permissions.ApplicationView) && await uow.Documents.IsAttachedAsync(doc.Id))
-                && !await IsMyInstitutionsAsync(doc)))
+                && !await IsSentToMeAsync(doc) && !await IsMyInstitutionsAsync(doc) && !await IsMyStudentsAsync(doc)))
             throw new NotFoundException("Document", documentId);
         var content = storage.OpenRead(doc.StoredName) ?? throw new NotFoundException("The file of this document is missing.");
         return new DocumentFile(content, doc.ContentType, doc.FileName);
@@ -158,20 +181,8 @@ public sealed class DocumentService(
     {
         var (doc, type, institution) = await ForReviewAsync(documentId);
         Review(doc, DocumentStatus.Verified, null);
-        await audit.LogAsync("document.verify", "UserDocument", doc.Id, $"{type.Code} v{doc.Version} of user {doc.UserId}");
 
-        var identityNow = false;
-        if (type.IsIdentity)
-        {
-            // One verified identity document proves who the person is, for every programme.
-            var user = await uow.Users.GetTrackedWithProfileAsync(doc.UserId);
-            if (user?.StudentProfile is { IdentityVerified: false } profile)
-            {
-                profile.IdentityVerified = true;
-                identityNow = true;
-                await audit.LogAsync("user.identity.verify", "User", doc.UserId, $"from {type.Code} v{doc.Version}");
-            }
-        }
+        var identityNow = type.IsIdentity && await MarkIdentityVerifiedAsync(doc.UserId, type, doc.Version);
 
         await notify.NotifyAsync(doc.UserId,
             identityNow ? "Your identity is verified" : $"{type.Name} verified",
@@ -192,8 +203,9 @@ public sealed class DocumentService(
             throw new BadRequestException($"The note can be at most {UserDocument.MaxReviewNoteLength} characters.");
 
         var (doc, type, institution) = await ForReviewAsync(documentId);
+        var wasVerified = doc.Status == DocumentStatus.Verified;
         Review(doc, DocumentStatus.Rejected, reason);
-        await audit.LogAsync("document.reject", "UserDocument", doc.Id, $"{type.Code} v{doc.Version} of user {doc.UserId}: {reason}");
+        if (type.IsIdentity && wasVerified) await WithdrawIdentityAsync(doc);
         await notify.NotifyAsync(doc.UserId, $"{type.Name} needs a new file",
             institution is null ? reason : $"{institution.Name}: {reason}", Links.MyDocuments, email: true);
         await uow.SaveChangesAsync();
@@ -204,28 +216,66 @@ public sealed class DocumentService(
 
     /// <summary>
     /// The tracked document, its type and its reviewing institution, after checking the caller may review it. A file
-    /// routed to an institution is reviewed only by that institution's accounts; any other file by the Commission.
+    /// routed to an institution is reviewed by that institution's accounts. The Commission may review any file; doing so
+    /// on a routed one takes the file over, so it no longer names the institution as its reviewer.
     /// </summary>
     private async Task<(UserDocument Doc, DocumentType Type, Domain.Entities.Setup.University? Institution)> ForReviewAsync(long documentId)
     {
         var doc = await uow.Documents.GetByIdAsync(documentId);
         if (doc is null) throw new NotFoundException("Document", documentId);
         var institution = doc.ReviewerInstitutionId is { } iid ? await uow.Universities.GetByIdAsync(iid) : null;
+        Domain.Entities.Setup.University? takenFrom = null;
         if (institution is null)
         {
-            await permissions.RequireAsync(Permissions.UsersManage);
+            await permissions.RequireAsync(Permissions.DocumentsReview);
         }
         else if (!await IsMyInstitutionsAsync(doc))
         {
-            // An administrator sees the file in the user's library, so say who reviews it; anyone else learns nothing.
-            if (await permissions.HasAsync(Permissions.UsersManage))
-                throw new ForbiddenException($"{institution.Name} verifies this document, not the Commission.");
-            throw new NotFoundException("Document", documentId);
+            // Someone who may not review it learns nothing about it.
+            if (!await permissions.HasAsync(Permissions.DocumentsReview)) throw new NotFoundException("Document", documentId);
+            takenFrom = institution;
         }
         if (doc.UserId == me.RequireUserId()) throw new BadRequestException("You cannot review your own document.");
         if (!doc.IsCurrent) throw new ConflictException("A newer version of this document was uploaded. Review that one.");
         var type = await uow.DocumentTypes.GetByIdAsync(doc.DocumentTypeId) ?? throw new NotFoundException("DocumentType", doc.DocumentTypeId);
+        if (takenFrom is not null)
+        {
+            doc.ReviewerInstitutionId = null;
+            return (doc, type, null);
+        }
         return (doc, type, institution);
+    }
+
+    /// <summary>One verified identity document proves who the person is, for every programme. True when this one did it.</summary>
+    private async Task<bool> MarkIdentityVerifiedAsync(long userId, DocumentType type, int version)
+    {
+        var user = await uow.Users.GetTrackedWithProfileAsync(userId);
+        if (user?.StudentProfile is not { IdentityVerified: false } profile) return false;
+        profile.IdentityVerified = true;
+        return true;
+    }
+
+    /// <summary>A verified identity document was rejected: the identity stands only if another verified one supports it.</summary>
+    private async Task WithdrawIdentityAsync(UserDocument rejected)
+    {
+        var others = await uow.Documents.ListCurrentForUserAsync(rejected.UserId);
+        if (others.Any(d => d.Id != rejected.Id && d.DocumentType.IsIdentity && d.Status == DocumentStatus.Verified)) return;
+        var user = await uow.Users.GetTrackedWithProfileAsync(rejected.UserId);
+        if (user?.StudentProfile is not { IdentityVerified: true } profile) return;
+        profile.IdentityVerified = false;
+    }
+
+    /// <summary>
+    /// True for a version sent with an application the caller may open: of a programme they work on and, for an institution,
+    /// to its own batches.
+    /// </summary>
+    private async Task<bool> IsSentToMeAsync(UserDocument doc)
+    {
+        var modules = new List<string>();
+        if (await permissions.HasAsync(Permissions.ApplicationView)) modules.Add(Modules.Internship);
+        if (await permissions.HasAsync(Permissions.SoftSkill.ApplicationView)) modules.Add(Modules.SoftSkill);
+        if (await permissions.HasAsync(Permissions.SoftSkill.TrainerReview)) modules.Add(Modules.SoftSkillTrainer);
+        return modules.Count > 0 && await uow.Documents.IsAttachedToAsync(doc.Id, modules, await scope.IdAsync());
     }
 
     /// <summary>True when the file is routed to the caller's institution and the caller may review for it.</summary>
@@ -234,6 +284,14 @@ public sealed class DocumentService(
         if (doc.ReviewerInstitutionId is not { } iid || me.UserId is not { } userId) return false;
         if (!await permissions.HasAsync(Permissions.InstitutionDocumentsReview)) return false;
         return await uow.Users.GetInstitutionIdAsync(userId) == iid;
+    }
+
+    /// <summary>True for a current file of a student of the caller's institution, whoever verified it.</summary>
+    private async Task<bool> IsMyStudentsAsync(UserDocument doc)
+    {
+        if (!doc.IsCurrent || me.UserId is not { } userId) return false;
+        if (!await permissions.HasAsync(Permissions.InstitutionDocumentsReview) && !await permissions.HasAsync(Permissions.InstitutionStudentsManage)) return false;
+        return await uow.Users.GetInstitutionIdAsync(userId) is { } iid && await uow.Users.IsStudentOfInstitutionAsync(doc.UserId, iid);
     }
 
     // ---------- review (institution) ----------

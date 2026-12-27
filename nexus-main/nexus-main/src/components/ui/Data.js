@@ -4,13 +4,15 @@ import { cn } from "@/lib/cn";
 import { renderClauses } from "./clauseText";
 import { ClauseInfo } from "./ClauseInfo";
 
-export function DataTable({ columns = [], rows = [], emptyMessage = "No records found", className }) {
+/** `getRowKey`: for rows whose `id` is not unique in the table. */
+export function DataTable({ columns = [], rows = [], getRowKey = (row) => row.id, emptyMessage = "No records found", className }) {
   if (!rows.length) {
     return <p className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-secondary">{emptyMessage}</p>;
   }
 
+  // `relative` keeps hidden (sr-only) labels inside the scrolling box; without it they widen the whole page on a phone.
   return (
-    <div className={cn("overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700", className)}>
+    <div className={cn("relative overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700", className)}>
       <table className="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-700">
         <thead className="bg-cream dark:bg-nexus-800/80">
           <tr>
@@ -23,7 +25,7 @@ export function DataTable({ columns = [], rows = [], emptyMessage = "No records 
         </thead>
         <tbody className="divide-y divide-[#d5e3df] bg-cream dark:divide-nexus-700 dark:bg-nexus-900">
           {rows.map((row) => (
-            <tr key={row.id} className="hover:bg-nexus-100/50 dark:hover:bg-nexus-800/60">
+            <tr key={getRowKey(row)} className="hover:bg-nexus-100/50 dark:hover:bg-nexus-800/60">
               {columns.map((col) => (
                 <td key={col.key} className="px-4 py-3 whitespace-nowrap text-slate-700 dark:text-slate-200">
                   {col.render ? col.render(row) : row[col.key]}

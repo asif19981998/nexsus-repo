@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useAppStore } from "@/store/useAppStore";
 import { useApiQuery, useSession } from "@/hooks/useApi";
-import { NAV_SECTIONS, allowed, headerFor, isActive, isChildActive, roleLabel } from "@/lib/internshipPermissions";
+import { NAV_SECTIONS, allowed, headerFor, isActive, isChildActive, accountLabel } from "@/lib/internshipPermissions";
 import { Avatar, Badge, DropdownMenu, ErrorState, IconButton } from "@/components/ui";
 import { Button } from "@/components/ui/Button";
 import { NexusLogo, NexusMark } from "@/components/brand/NexusLogo";
@@ -249,7 +249,10 @@ export function InternshipShell({ children }) {
                     <Menu className="h-5 w-5" />
                   </IconButton>
                   <p className="text-sm font-semibold">{headerFor(pathname)}</p>
-                  <Badge tone="teal">{user.role ? roleLabel(user.role) : "No role"}</Badge>
+                  {/* Too long for a phone; the menu under the name shows it there. */}
+                  <Badge tone="teal" className="max-sm:hidden">
+                    {user.role ? accountLabel(user) : "No role"}
+                  </Badge>
                 </div>
                 <div className="flex items-center gap-1">
                   <Link href="/account/notifications">
@@ -281,7 +284,7 @@ export function InternshipShell({ children }) {
                             <p className="truncate font-semibold text-nexus-900 dark:text-cream">{user.fullName}</p>
                             <p className="truncate text-xs text-secondary">{user.email}</p>
                             <p className="mt-1 text-xs font-medium text-nexus-700 dark:text-nexus-300">
-                              {[roleLabel(user.role), user.designation, user.department].filter(Boolean).join(" · ")}
+                              {[accountLabel(user), user.designation, user.department].filter(Boolean).join(" · ")}
                             </p>
                           </div>
                         ),
@@ -313,7 +316,7 @@ export function InternshipShell({ children }) {
   );
 }
 
-/** Shown inside a page when the user's role lacks the permission for it. */
+/** Shown inside a page when the user's role or duty lacks the permission for it. */
 export function NoAccess({ what = "this page" }) {
-  return <ErrorState title="No access" description={`Your role does not have permission to open ${what}. Ask an administrator if you need it.`} />;
+  return <ErrorState title="No access" description={`Your account does not have permission to open ${what}. Ask an administrator if you need it.`} />;
 }

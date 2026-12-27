@@ -26,6 +26,11 @@ public static class Links
     /// <summary>The Commission's institutions list.</summary>
     public const string Institutions = "/institutions";
 
+    public const string Users = "/internship/users";
+
+    /// <summary>New accounts waiting for approval, for the Commission.</summary>
+    public const string AccountRequests = "/internship/users?tab=approval";
+
     public const string SoftSkillStudent = "/softskill/programme";
     public const string SoftSkillManage = "/softskill/manage";
     public const string SoftSkillTrainer = "/softskill/trainer";
@@ -34,6 +39,11 @@ public static class Links
     /// <summary>The university group page, optionally on one tab: schedule, trainees, leave, assessments, final or monitoring.</summary>
     public static string SoftSkillUniversityGroup(long id, string? tab = null) =>
         tab is null ? $"/softskill/university-groups/{id}" : $"/softskill/university-groups/{id}?tab={tab}";
+
+    public const string Exchange = "/exchange";
+
+    /// <summary>The exchange program page with that course open.</summary>
+    public static string ExchangeProposal(long id) => $"{Exchange}?proposal={id}";
 
     // ---------- internship staff ----------
 
@@ -61,28 +71,6 @@ public static class Links
     public static string SoftSkillStipends(long batchId) => $"{SoftSkillManage}?tab=stipends&batch={batchId}";
 }
 
-public interface IAuditService
-{
-    /// <summary>Queues an audit row. It is saved with the caller's next SaveChanges, so it lands only if the change does.</summary>
-    Task LogAsync(string action, string entityType, object? entityId, string? details);
-}
-
-public sealed class AuditService(IUnitOfWork uow, ICurrentUserService me, IClock clock) : IAuditService
-{
-    public Task LogAsync(string action, string entityType, object? entityId, string? details) =>
-        uow.AuditLogs.AddAsync(new AuditLog
-        {
-            At = clock.UtcNow,
-            ActorId = me.UserId,
-            ActorName = me.FullName,
-            Action = action,
-            EntityType = entityType,
-            EntityId = entityId?.ToString(),
-            // Never let a long detail fail the whole transaction: keep the start, mark the cut.
-            Details = details is { Length: > AuditLog.MaxDetailsLength } ? details[..(AuditLog.MaxDetailsLength - 1)] + "…" : details,
-        });
-}
-
 public interface INotificationService
 {
     /// <summary>
@@ -91,8 +79,11 @@ public interface INotificationService
     /// </summary>
     Task NotifyAsync(long userId, string title, string? body, string? link, bool email = false);
 
-    /// <summary>Queues a notification for every active user whose role holds the permission.</summary>
-    Task NotifyHoldersAsync(string permission, string title, string? body, string? link, long? alsoUserId = null);
+    /// <summary>
+    /// Queues a notification for the active users who hold the permission by role and duty: the Commission's staff, and the
+    /// accounts of <paramref name="institutionId"/> when the matter belongs to that institution. Other institutions are not told.
+    /// </summary>
+    Task NotifyHoldersAsync(string permission, long? institutionId, string title, string? body, string? link, long? alsoUserId = null);
 
     Task<NotificationListDto> ListMineAsync();
     Task MarkReadAsync(long id);
@@ -114,9 +105,9 @@ public sealed class NotificationService(IUnitOfWork uow, ICurrentUserService me,
         if (email) await emails.QueueToUserAsync(userId, title, body, link);
     }
 
-    public async Task NotifyHoldersAsync(string permission, string title, string? body, string? link, long? alsoUserId = null)
+    public async Task NotifyHoldersAsync(string permission, long? institutionId, string title, string? body, string? link, long? alsoUserId = null)
     {
-        var ids = (await uow.Users.ListIdsWithPermissionAsync(permission)).ToHashSet();
+        var ids = (await uow.Users.ListIdsWithPermissionAsync(permission, institutionId)).ToHashSet();
         if (alsoUserId is { } extra) ids.Add(extra);
         foreach (var id in ids) await NotifyAsync(id, title, body, link);
     }

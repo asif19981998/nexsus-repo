@@ -20,7 +20,8 @@ namespace Nexus.Infrastructure.Seeders;
 /// gets the demo users, batches and applications that the frontend prototype shipped with.
 /// </summary>
 public sealed partial class DatabaseSeeder(
-    NexusDbContext db, UserManager<User> users, RoleManager<Role> roles, IConfiguration config, IClock clock, ILogger<DatabaseSeeder> log)
+    NexusDbContext db, UserManager<User> users, RoleManager<Role> roles, IConfiguration config, IClock clock, IDocumentStorage storage,
+    ILogger<DatabaseSeeder> log)
 {
     public async Task SeedAsync()
     {
@@ -40,8 +41,19 @@ public sealed partial class DatabaseSeeder(
         if (config.GetValue("Seed:DemoData", true))
         {
             await EnsureUserAsync("monitor@nexus.demo", "Prof. Dr. Rafiqul Islam", Roles.Monitor, "Professor, Institute of Business Administration (expert)");
-            await EnsureInstitutionUserAsync("du.registrar@nexus.demo", "Office of the Registrar, DU", "University of Dhaka");
-            await EnsureInstitutionUserAsync("ru.registrar@nexus.demo", "Office of the Registrar, RU", "University of Rajshahi");
+            // The Commission's staff, one for each duty. A second head approves the accounts the first asks for, and the accounts
+            // officer pays what the heads approve.
+            await EnsureUserAsync("secretary@nexus.demo", "Dr. Nasima Begum", Roles.Admin, "Secretary", duty: Duty.Head);
+            await EnsureUserAsync("documents@nexus.demo", "Golam Mostafa", Roles.Admin, "Section Officer, Records", duty: Duty.Documents);
+            await EnsureUserAsync("programmes@nexus.demo", "Selim Reza", Roles.Admin, "Deputy Director, Training Programmes", duty: Duty.Programmes);
+            await EnsureUserAsync("internship@nexus.demo", "Zahidul Haque", Roles.Admin, "Assistant Director, UGC Internship", duty: Duty.Internship);
+            await EnsureUserAsync("softskill@nexus.demo", "Tahmina Khatun", Roles.Admin, "Assistant Director, Soft Skill Training", duty: Duty.SoftSkill);
+            await EnsureUserAsync("finance@nexus.demo", "Mahbub Alam", Roles.Admin, "Assistant Director, Finance and Accounts", duty: Duty.Accounts);
+            foreach (var (prefix, name, university) in new[] { ("du", "DU", "University of Dhaka"), ("ru", "RU", "University of Rajshahi") })
+            {
+                await EnsureInstitutionUserAsync($"{prefix}.registrar@nexus.demo", $"Office of the Registrar, {name}", university);
+            }
+            await SeedShowcaseAsync();
         }
     }
 
@@ -51,12 +63,12 @@ public sealed partial class DatabaseSeeder(
     {
         var descriptions = new Dictionary<string, string>
         {
-            [Roles.Admin] = "UGC administration: batches, selection, placement, allowance, certificates and users.",
+            [Roles.Admin] = "UGC administration. What an account does there is its duty: head of office, documents, programmes, internship, soft skill or accounts.",
             [Roles.Student] = "Applicant and intern.",
             [Roles.Mentor] = "Department supervisor: attendance, leave, final report and evaluation of assigned interns.",
             [Roles.Trainer] = "University teacher: Soft Skill sessions, attendance and marks; coordinates a university group when nominated.",
             [Roles.Monitor] = "Academia or industry expert: Soft Skill monitoring visits and reports (cl.14 ঘ).",
-            [Roles.Institution] = "University or institution staff: verifies the academic documents of its own students.",
+            [Roles.Institution] = "University or institution. Its one account does all its work: students, documents, batches and payments.",
         };
         foreach (var name in Roles.All)
             if (!await roles.RoleExistsAsync(name))
@@ -133,8 +145,8 @@ public sealed partial class DatabaseSeeder(
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Documents the university issues, so the university verifies them. Existing databases get the flag from the migration.</summary>
-    public static readonly string[] InstitutionReviewedTypes = ["TRANSCRIPT", "STUDENTSHIP", "DEGREE", "STUDENT_ID"];
+    /// <summary>Trainer-only documents: the Commission checks them. Every other type is a student's, verified by their institution. Existing databases get the flag from the migration.</summary>
+    public static readonly string[] CommissionReviewedTypes = ["STAFF_ID", "TOT"];
 
     /// <summary>The document library's starting list. A type is added only when its code is missing; existing rows are left as edited.</summary>
     private async Task SeedDocumentTypesAsync()
@@ -174,7 +186,7 @@ public sealed partial class DatabaseSeeder(
             db.DocumentTypes.Add(new DocumentType
             {
                 Code = t.Code, Name = t.Name, Description = t.Description, Category = t.Category, IsIdentity = t.Identity,
-                ReviewedByInstitution = InstitutionReviewedTypes.Contains(t.Code),
+                ReviewedByInstitution = !CommissionReviewedTypes.Contains(t.Code),
                 Extensions = t.Extensions, MaxBytes = t.Max, SortOrder = i + 1,
             });
             added++;
@@ -223,7 +235,8 @@ public sealed partial class DatabaseSeeder(
 
     private string Password => config["Seed:DemoPassword"] ?? "demo123";
 
-    private async Task<User> EnsureUserAsync(string email, string name, string role, string? designation = null, string? department = null)
+    /// <param name="duty">For an Admin or Institution account, which may do nothing without one.</param>
+    private async Task<User> EnsureUserAsync(string email, string name, string role, string? designation = null, string? department = null, Duty? duty = null)
     {
         var user = await users.FindByEmailAsync(email);
         if (user is not null) return user;
@@ -237,6 +250,7 @@ public sealed partial class DatabaseSeeder(
             FullName = name,
             Designation = designation,
             DepartmentId = deptId,
+            Duty = duty,
             CreatedAt = clock.UtcNow,
         };
         var result = await users.CreateAsync(user, Password);
@@ -245,12 +259,12 @@ public sealed partial class DatabaseSeeder(
         return user;
     }
 
-    /// <summary>A demo Institution account. Pending university documents of that university's students move to it.</summary>
+    /// <summary>The account of a demo institution. Pending documents of that university's students move to it.</summary>
     private async Task EnsureInstitutionUserAsync(string email, string name, string university)
     {
         var institution = await db.Universities.FirstOrDefaultAsync(u => u.Name == university);
         if (institution is null || await users.FindByEmailAsync(email) is not null) return;
-        var user = await EnsureUserAsync(email, name, Roles.Institution, "Document verification");
+        var user = await EnsureUserAsync(email, name, Roles.Institution, Duties.Label(Duty.Head), duty: Duty.Head);
         user.InstitutionId = institution.Id;
         await users.UpdateAsync(user);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -258,6 +272,7 @@ public sealed partial class DatabaseSeeder(
             FROM UserDocuments d
             JOIN DocumentTypes t ON t.Id = d.DocumentTypeId
             JOIN Educations e ON e.UserId = d.UserId AND e.IsMain = 1
+            JOIN StudentProfiles s ON s.UserId = d.UserId
             WHERE d.IsCurrent = 1 AND d.Status = {(int)DocumentStatus.Submitted} AND d.ReviewerInstitutionId IS NULL
               AND t.ReviewedByInstitution = 1 AND e.UniversityId = {institution.Id}
             """);
@@ -266,7 +281,7 @@ public sealed partial class DatabaseSeeder(
     private async Task<User> EnsureAdminAsync()
     {
         var email = config["Seed:AdminEmail"] ?? "admin@nexus.demo";
-        return await EnsureUserAsync(email, "Farhana Akter", Roles.Admin, "Director, UGC Internship Programme");
+        return await EnsureUserAsync(email, "Farhana Akter", Roles.Admin, "Director, UGC Internship Programme", duty: Duty.Head);
     }
 
     private async Task<User> StudentAsync(string email, string name, string university, string programme, int year, string graduation, bool verified = true)
@@ -406,6 +421,7 @@ public sealed partial class DatabaseSeeder(
                     PaidAt = Utc($"{key}-{Math.Min(30, dim):D2}T12:00:00+06:00"),
                     PaidById = admin.Id,
                     PaidByName = admin.FullName,
+                    MonthlyAllowance = 20000,
                 });
             }
         }
@@ -513,6 +529,7 @@ public sealed partial class DatabaseSeeder(
             Status = status,
             Capacity = 20,
             DurationMonths = months,
+            MonthlyAllowance = 20000,
             ApplyFrom = DateOnly.Parse(from),
             ApplyTo = DateOnly.Parse(to),
             StartDate = DateOnly.Parse(start),

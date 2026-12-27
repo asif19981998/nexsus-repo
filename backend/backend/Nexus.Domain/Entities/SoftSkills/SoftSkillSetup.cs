@@ -8,13 +8,13 @@ namespace Nexus.Domain.Entities.SoftSkills;
 /// </summary>
 public class SoftSkillPolicy : Entity<long>
 {
-    public int SeatsPerUniversity { get; set; } = 30;        // cl.6 (ক)
-    public int MaxBatchesPerYear { get; set; } = 2;          // cl.6 (খ)
+    public int SeatsPerUniversity { get; set; } = 30;        // cl.6 (ক); not enforced: each batch sets its own seats
+    public int MaxBatchesPerYear { get; set; } = 2;          // cl.6 (খ); not enforced
     public int MinStudyYear { get; set; } = 1;               // cl.7 (ক)
     public int MaxStudyYear { get; set; } = 2;               // cl.7 (ক)
     public int DurationMonths { get; set; } = 3;             // cl.8, not renewable
     public int TotalHours { get; set; } = 48;                // cl.8, cl.13
-    public decimal MonthlyStipend { get; set; } = 5000;      // cl.10 (ক), the minimum
+    public decimal MonthlyStipend { get; set; } = 5000;      // cl.10 (ক); only suggested when a batch is opened: each batch sets its own
     public int MinAttendancePct { get; set; } = 80;          // cl.11 (ছ)
 
     /// <summary>

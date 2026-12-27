@@ -122,7 +122,7 @@ function MyDocuments({ trainer }) {
         <p className="text-sm text-secondary">
           {trainer
             ? "Upload once. Your Soft Skill trainer registration uses these files, and the Commission checks them."
-            : "Upload once. Every programme you apply to uses these files, and the administrator checks them."}
+            : "Upload once. Every programme you apply to uses these files, and your institution verifies them before you can apply."}
         </p>
         <Button onClick={() => setUpload({ typeId: "" })}>
           <Upload className="h-4 w-4" /> Upload document
@@ -146,6 +146,7 @@ function MyDocuments({ trainer }) {
                 <DocumentRow
                   key={t.id}
                   type={t}
+                  trainer={trainer}
                   doc={byType[t.id]}
                   busy={busy}
                   onUpload={() => setUpload({ typeId: String(t.id) })}
@@ -187,7 +188,7 @@ function MyDocuments({ trainer }) {
   );
 }
 
-function DocumentRow({ type, doc, busy, neededBy, onUpload, onView, onDelete }) {
+function DocumentRow({ type, trainer, doc, busy, neededBy, onUpload, onView, onDelete }) {
   const Icon = doc?.contentType?.startsWith("image/") ? ImageIcon : FileText;
   const status = doc ? STATUS[doc.status] || { tone: "slate", label: doc.status } : null;
   return (
@@ -204,7 +205,7 @@ function DocumentRow({ type, doc, busy, neededBy, onUpload, onView, onDelete }) 
         <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           {type.name}
           {type.isIdentity ? <Badge tone="blue">Proves identity</Badge> : null}
-          {type.reviewedByInstitution ? <Badge tone="violet">Verified by your university</Badge> : null}
+          {type.reviewedByInstitution && !trainer ? <Badge tone="violet">Checked by your institution</Badge> : null}
           {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
         </p>
         <p className="truncate text-xs text-secondary">
@@ -213,11 +214,11 @@ function DocumentRow({ type, doc, busy, neededBy, onUpload, onView, onDelete }) 
             : renderClauses(type.description) || `${formats(type.extensions)}, up to ${fileSizeLabel(type.maxBytes)}`}
         </p>
         {doc?.status === "Rejected" && doc.reviewNote ? <p className="text-xs text-danger">Reviewer: {doc.reviewNote}</p> : null}
-        {doc?.reviewedByInstitution && doc.status === "Submitted" ? (
+        {doc?.reviewedByInstitution && !trainer && doc.status === "Submitted" ? (
           <p className="text-xs text-secondary">
             {doc.reviewerInstitution
               ? `Waiting for ${doc.reviewerInstitution} to verify it. Programmes accept it once verified.`
-              : "Your university has no verifier on Nexus yet, so the Commission verifies it. Programmes accept it once verified."}
+              : "Your institution has no verifier on Nexus yet, or is not set as your main education, so the Commission verifies it. Programmes accept it once verified."}
           </p>
         ) : null}
         {doc?.reviewedByInstitution && doc.status === "Verified" && doc.reviewerInstitution ? (

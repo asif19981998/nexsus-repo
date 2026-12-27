@@ -5,7 +5,7 @@ namespace Nexus.Application.Dtos.Internships;
 // ---------- setup ----------
 
 public sealed record PolicyDto(
-    int BatchSize, int MaxBatchesPerYear, int MinMonths, int MaxMonths, decimal MonthlyAllowance,
+    int MinMonths, int MaxMonths, decimal MonthlyAllowance,
     int MinAttendancePct, int ReportWorkingDays, int GraduateWindowMonths, int MaxPreferredDepartments,
     int MinStatementLength, int MinReportLength, int MinRecommendationLength, int MaxRecommendationLength,
     int MaxReviewNoteLength, bool EvaluationAfterReport,
@@ -28,29 +28,30 @@ public sealed record SetupDto(
 // ---------- batches ----------
 
 public sealed record SeatsDto(int Capacity, int Taken, int Left);
+/// <summary>Kept for batches made while seats and batches per year had a limit.</summary>
 public sealed record BatchOverrideDto(string Reason, IReadOnlyList<string> Limits, DateTime? At);
 
 public sealed record BatchDto(
-    long Id, string Code, string Name, int Year, string Status, int Capacity, int DurationMonths,
-    DateOnly ApplyFrom, DateOnly ApplyTo, DateOnly StartDate, string? Note, BatchOverrideDto? Override, SeatsDto Seats);
+    long Id, string Code, string Name, int Year, string Status, int Capacity, int DurationMonths, decimal MonthlyAllowance,
+    DateOnly ApplyFrom, DateOnly ApplyTo, DateOnly StartDate, string? Note, BatchOverrideDto? Override, SeatsDto Seats,
+    long? InstitutionId, string? Institution);
 
 public sealed class CreateBatchRequest
 {
     public string? Name { get; set; }
     public int? Capacity { get; set; }
     public int? DurationMonths { get; set; }
+    /// <summary>BDT per full month for each intern of the batch, whole taka.</summary>
+    public decimal? MonthlyAllowance { get; set; }
     public DateOnly? ApplyFrom { get; set; }
     public DateOnly? ApplyTo { get; set; }
     public DateOnly? StartDate { get; set; }
     public string? Note { get; set; }
-
-    /// <summary>Required when the batch exceeds a cl.6 limit.</summary>
-    public string? OverrideReason { get; set; }
 }
 
 /// <summary>
 /// Edit a batch. Which fields may change depends on its status: everything while Draft or Applications open; not the
-/// application window once selection starts; only name, note and seats once it is running. Completed and cancelled
+/// application window once selection starts; only name, note, seats and monthly allowance (for the months not paid yet) once it is running. Completed and cancelled
 /// batches are read-only.
 /// </summary>
 public sealed class UpdateBatchRequest
@@ -58,13 +59,12 @@ public sealed class UpdateBatchRequest
     public string? Name { get; set; }
     public int? Capacity { get; set; }
     public int? DurationMonths { get; set; }
+    /// <summary>BDT per full month for each intern of the batch, whole taka.</summary>
+    public decimal? MonthlyAllowance { get; set; }
     public DateOnly? ApplyFrom { get; set; }
     public DateOnly? ApplyTo { get; set; }
     public DateOnly? StartDate { get; set; }
     public string? Note { get; set; }
-
-    /// <summary>Required when the edited batch exceeds a cl.6 limit that its current override does not already cover.</summary>
-    public string? OverrideReason { get; set; }
 }
 
 public sealed class SetBatchStatusRequest
@@ -83,7 +83,7 @@ public sealed record ApplicationListItemDto(
     IReadOnlyList<string> PreferredDepartments, ExamDto? Exam, string? Basis);
 
 public sealed record ApplicationDetailDto(
-    long Id, long BatchId, string BatchName, string BatchCode, PersonDto Student, string Status, DateTime AppliedAt,
+    long Id, long BatchId, string BatchName, string BatchCode, decimal MonthlyAllowance, PersonDto Student, string Status, DateTime AppliedAt,
     IReadOnlyList<string> PreferredDepartments, ExamDto? Exam, string? Basis,
     string Statement, IReadOnlyList<string> Documents, string? RejectionReason,
     IReadOnlyList<HistoryDto> History, InternshipDto? Internship,
@@ -118,7 +118,7 @@ public sealed record BillRowDto(
     long ApplicationId, string StudentName, string Department, string? Mentor, string Month, int PeriodDays, int Gross, int? Deduction, int? DeductDays,
     int? Net, MonthAttendance Attendance, IReadOnlyList<RegisterDay> Register, MonthlyScores? Scores, string Status, string? WithheldReason,
     int? Score, string? EvaluatedBy, DateTime? PaidAt, string? PaidBy, string? SlipNumber,
-    long PayeeId, string? PayoutTo, PaymentInfo? Payment);
+    long PayeeId, string? PayoutTo, PaymentInfo? Payment, ApprovalInfo? Approval);
 
 public sealed record OverviewActionDto(int Count, string Label, string Tab);
 public sealed record RiskDto(string Name, int Pct);

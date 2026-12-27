@@ -82,6 +82,9 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         b.Property(a => a.ActorName).HasMaxLength(150);
         b.Property(a => a.Details).HasMaxLength(AuditLog.MaxDetailsLength);
         b.HasIndex(a => a.At);
+        // An institution's part of the log: what its accounts did, and what was done to its accounts, batches and people.
+        b.HasIndex(a => a.ActorId);
+        b.HasIndex(a => new { a.EntityType, a.EntityId });
     }
 }
 

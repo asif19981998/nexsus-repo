@@ -66,7 +66,22 @@ public sealed record AdminAttendanceRowDto(
 public sealed record AdminAttendanceDayDto(
     string Date, string DayType, string? HolidayName,
     int Total, int Present, int Absent, int Leave, int LeaveRequested, int NotSignedIn,
+    string ShiftStart, string ShiftEnd,
     IReadOnlyList<AdminAttendanceRowDto> Rows);
+
+/// <summary>One day's attendance for many interns at once. Interns in neither list keep what they have.</summary>
+public sealed class SaveAttendanceDayRequest
+{
+    public DateOnly? Date { get; set; }
+
+    /// <summary>Times for the interns marked present, HH:mm. No check-out: they are still at work.</summary>
+    public string? CheckIn { get; set; }
+    public string? CheckOut { get; set; }
+
+    /// <summary>Application ids.</summary>
+    public List<long> Present { get; set; } = [];
+    public List<long> Absent { get; set; } = [];
+}
 
 /// <summary>One calendar day of one intern, for the admin monthly view.</summary>
 public sealed record AdminMonthDayDto(
@@ -93,6 +108,9 @@ public interface IAttendanceService
     /// <summary>Every active intern for one day (admin). A day off lists everyone with no status.</summary>
     Task<AdminAttendanceDayDto> ListDayAsync(DateOnly? date, long? departmentId);
 
+    /// <summary>Marks many interns present or absent for one day (administrators; institutions for their own interns). All are saved or none.</summary>
+    Task<AdminAttendanceDayDto> SaveDayAsync(SaveAttendanceDayRequest request);
+
     Task<AttendanceDayDto> GetTodayAsync();
     Task<AttendancePunchResultDto> PunchAsync(PunchRequest request);
     Task<AttendanceHistoryDto> GetHistoryAsync(DateOnly? from, DateOnly? to, int page, int pageSize);
@@ -113,7 +131,8 @@ public interface IAttendanceService
 /// holidays from the Holidays table, weekend and leave from the existing intern rules. A punch counts only when the phone is
 /// within the department's radius.
 /// </summary>
-public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, IClock clock, IAuditService audit, IPermissionService permissions) : IAttendanceService
+public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, IClock clock, IPermissionService permissions,
+    IInstitutionScope scope) : IAttendanceService
 {
     private const double MaxAccuracyMeters = 150;
 
@@ -189,7 +208,6 @@ public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, I
             rec.CheckInPhotoPath = photo;
             rec.DeviceId = Trim(r.DeviceId, 100);
             rec.AppVersion = Trim(r.AppVersion, 30);
-            await audit.LogAsync("attendance.check_in", "InternshipApplication", ctx.App.Id, $"{today:yyyy-MM-dd} mobile");
         }
         else
         {
@@ -202,7 +220,6 @@ public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, I
             rec.CheckOutKey = key;
             rec.CheckOutPhotoPath = photo;
             rec.DeviceId ??= Trim(r.DeviceId, 100);
-            await audit.LogAsync("attendance.check_out", "InternshipApplication", ctx.App.Id, $"{today:yyyy-MM-dd} mobile");
         }
 
         await uow.SaveChangesAsync();
@@ -240,7 +257,7 @@ public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, I
         var weekend = WorkCalendar.ParseWeekend(policy.WeekendDays);
         var dayType = holiday is not null ? "HOLIDAY" : weekend.Contains(day.DayOfWeek) ? "WEEKLY_OFF" : "WORKING";
 
-        var apps = await uow.Applications.ListInternsAsync([ApplicationStatus.Active], await MentorScopeAsync());
+        var apps = await uow.Applications.ListInternsAsync([ApplicationStatus.Active], await MentorScopeAsync(), await scope.IdAsync());
         var names = await EditorNamesAsync(apps.SelectMany(a => a.Internship!.Attendance).Where(r => r.Date == day).Select(r => r.DecidedById));
         var rows = new List<AdminAttendanceRowDto>();
         foreach (var app in apps.OrderBy(a => a.Student.FullName))
@@ -260,12 +277,101 @@ public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, I
         return new AdminAttendanceDayDto(
             day.ToString("yyyy-MM-dd"), dayType, holiday?.Name,
             rows.Count, Count(k => k == "present"), Count(k => k.StartsWith("absent")), Count(k => k == "leave"),
-            Count(k => k == "leave-requested"), Count(k => k == "open"), rows);
+            Count(k => k == "leave-requested"), Count(k => k == "open"),
+            policy.ShiftStart.ToString("HH:mm"), policy.ShiftEnd.ToString("HH:mm"), rows);
+    }
+
+    public async Task<AdminAttendanceDayDto> SaveDayAsync(SaveAttendanceDayRequest r)
+    {
+        var role = await uow.Users.GetRoleNameAsync(me.RequireUserId());
+        if (role is not (Roles.Admin or Roles.Institution))
+            throw new ForbiddenException("Only an administrator or the institution can give attendance.");
+
+        if (r.Date is not { } date) throw new BadRequestException("Choose a date.");
+        if (date > clock.Today) throw new BadRequestException("Attendance can be given only for today or an earlier day.");
+        if (!(await CalendarAsync(await uow.Setup.GetPolicyAsync(), date, date)).IsWorkingDay(date))
+            throw new BadRequestException("That date is a weekend or a holiday.");
+
+        var present = r.Present.ToHashSet();
+        var absent = r.Absent.ToHashSet();
+        if (present.Count + absent.Count == 0) throw new BadRequestException("Choose at least one intern.");
+        if (present.Overlaps(absent)) throw new BadRequestException("An intern cannot be both present and absent.");
+
+        TimeOnly checkIn = default;
+        TimeOnly? checkOut = null;
+        if (present.Count > 0)
+        {
+            if (!TimeOnly.TryParse(r.CheckIn, out checkIn)) throw new BadRequestException("Enter the sign-in time as HH:mm.");
+            if (!string.IsNullOrWhiteSpace(r.CheckOut))
+            {
+                if (!TimeOnly.TryParse(r.CheckOut, out var outTime)) throw new BadRequestException("Enter the sign-out time as HH:mm.");
+                if (outTime <= checkIn) throw new BadRequestException("Sign-out must be after sign-in.");
+                checkOut = outTime;
+            }
+        }
+
+        var ids = present.Union(absent).ToList();
+        var apps = await uow.Applications.ListActiveForDayAsync(date, ids, await scope.IdAsync());
+        if (apps.Count != ids.Count) throw new NotFoundException("Some of these interns could not be found among the active interns.");
+        if (apps.FirstOrDefault(a => date < a.Internship!.StartDate || date > a.Internship.EndDate) is { } outside)
+            throw new BadRequestException($"The date is outside {outside.Student.FullName}'s internship period.");
+
+        foreach (var app in apps)
+        {
+            var it = app.Internship!;
+            var rec = it.Attendance.FirstOrDefault(a => a.Date == date);
+            if (rec is null)
+            {
+                rec = new AttendanceRecord { Date = date };
+                it.Attendance.Add(rec);
+            }
+
+            if (present.Contains(app.Id))
+            {
+                if (rec.Status == AttendanceStatus.Present)
+                {
+                    // The intern's own punch is never changed here; a day given by hand can still get its missing sign-out.
+                    if (rec.DecidedById is null || rec.CheckOut is not null || checkOut is not { } end || end <= rec.CheckIn) continue;
+                    rec.CheckOut = end;
+                    rec.CheckOutAtUtc = BangladeshClock.ToUtc(date, end);
+                }
+                else
+                {
+                    // A punch from before the day was marked absent is kept.
+                    if (rec.CheckIn is null)
+                    {
+                        rec.CheckIn = checkIn;
+                        rec.CheckInAtUtc = BangladeshClock.ToUtc(date, checkIn);
+                    }
+                    if (rec.CheckOut is null && checkOut is { } end && end > rec.CheckIn)
+                    {
+                        rec.CheckOut = end;
+                        rec.CheckOutAtUtc = BangladeshClock.ToUtc(date, end);
+                    }
+                    rec.Status = AttendanceStatus.Present;
+                    rec.Approved = false;
+                    rec.Reason = null;
+                    rec.Note = $"Attendance given by {(role == Roles.Admin ? "admin" : "the institution")}";
+                }
+            }
+            else
+            {
+                if (rec.Status == AttendanceStatus.Absent) continue;
+                rec.Status = AttendanceStatus.Absent;
+                rec.Approved = false;
+                rec.Reason = null;
+                rec.Note = null;
+            }
+            rec.DecidedById = me.UserId;
+        }
+
+        await uow.SaveChangesAsync();
+        return await ListDayAsync(date, null);
     }
 
     public async Task<AdminInternMonthDto> GetInternMonthAsync(long applicationId, string? month)
     {
-        var apps = await uow.Applications.ListInternsAsync(InternshipRules.InternStatuses.ToList(), await MentorScopeAsync());
+        var apps = await uow.Applications.ListInternsAsync(InternshipRules.InternStatuses.ToList(), await MentorScopeAsync(), await scope.IdAsync());
         var app = apps.FirstOrDefault(a => a.Id == applicationId)
             ?? throw new NotFoundException("That intern could not be found.");
         return await BuildMonthAsync(app, month);
@@ -373,7 +479,6 @@ public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, I
         if (await uow.Holidays.AnyAsync(h => h.Date == date)) throw new ConflictException("That date is already a holiday.");
         var holiday = new Holiday { Date = date, Name = name.Length > 150 ? name[..150] : name };
         await uow.Holidays.AddAsync(holiday);
-        await audit.LogAsync("holiday.add", "Holiday", null, $"{date:yyyy-MM-dd} {holiday.Name}");
         await uow.SaveChangesAsync();
         return ToDto(holiday);
     }
@@ -382,7 +487,6 @@ public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, I
     {
         var holiday = await uow.Holidays.GetByIdAsync(id) ?? throw new NotFoundException("Holiday", id);
         uow.Holidays.Remove(holiday);
-        await audit.LogAsync("holiday.remove", "Holiday", id, $"{holiday.Date:yyyy-MM-dd} {holiday.Name}");
         await uow.SaveChangesAsync();
     }
 
@@ -402,9 +506,7 @@ public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, I
         if (days.Count == 7) throw new BadRequestException("At least one day of the week must be a working day.");
 
         var policy = await uow.Setup.GetPolicyForUpdateAsync();
-        var before = policy.WeekendDays;
         policy.WeekendDays = WorkCalendar.FormatWeekend(days);
-        await audit.LogAsync("weekend.set", "InternshipPolicy", policy.Id, $"{before} -> {policy.WeekendDays}");
         await uow.SaveChangesAsync();
         return ToDto(days);
     }
@@ -425,7 +527,6 @@ public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, I
         dept.Latitude = r.Latitude;
         dept.Longitude = r.Longitude;
         if (r.RadiusMeters is { } radius) dept.RadiusMeters = radius;
-        await audit.LogAsync("department.location", "Department", id, $"{dept.Latitude},{dept.Longitude} r={dept.RadiusMeters}");
         await uow.SaveChangesAsync();
         return ToDto(dept);
     }
@@ -510,7 +611,7 @@ public sealed class AttendanceService(IUnitOfWork uow, ICurrentUserService me, I
     private static AttendancePunchResultDto Rejected(string code, string message, AttendanceDayDto today) =>
         new(false, code, message, today);
 
-    /// <summary>Same scope as the Interns pages: null sees every intern, a mentor's own id sees only the interns they mentor.</summary>
+    /// <summary>Same scope as the Interns pages: null sees every intern (an institution: of its own batches), a mentor's own id sees only the interns they mentor.</summary>
     private async Task<long?> MentorScopeAsync()
     {
         if (await permissions.HasAsync(Permissions.InternViewAll)) return null;

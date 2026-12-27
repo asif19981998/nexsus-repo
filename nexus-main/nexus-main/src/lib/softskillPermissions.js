@@ -18,7 +18,6 @@ export const SP = {
   overviewView: "softskill.overview.view",
   batchView: "softskill.batch.view",
   batchManage: "softskill.batch.manage",
-  batchOverride: "softskill.batch.override",
   applicationView: "softskill.application.view",
   applicationScreen: "softskill.application.screen",
   applicationSelect: "softskill.application.select",
@@ -28,16 +27,18 @@ export const SP = {
   traineeCancel: "softskill.trainee.cancel",
   certificateIssue: "softskill.certificate.issue",
   stipendView: "softskill.stipend.view",
+  stipendApprove: "softskill.stipend.approve",
   stipendPay: "softskill.stipend.pay",
 
   monitoringManage: "softskill.monitoring.manage",
   monitorVisit: "softskill.monitor.visit",
   honorariumView: "softskill.honorarium.view",
+  honorariumApprove: "softskill.honorarium.approve",
   honorariumPay: "softskill.honorarium.pay",
   honorariumRates: "softskill.honorarium.rates",
 };
 
-/** The Commission's Soft Skill tabs and who sees them. */
+/** Staff tabs and who sees them: the Commission for every batch, an institution account for its own. */
 export const SS_MANAGE_TABS = [
   { value: "overview", label: "Overview", perm: SP.overviewView },
   { value: "batches", label: "Batches & universities", perm: SP.batchView },
@@ -56,6 +57,7 @@ export const STIPEND_TONE = {
   "Awaiting assessment": "slate",
   "Not eligible": "red",
   Withheld: "amber",
+  "Awaiting approval": "amber",
   "Ready to pay": "blue",
   Paid: "green",
 };
@@ -64,5 +66,5 @@ export const TRAINER_TONE = { Submitted: "amber", Approved: "green", Rejected: "
 export const SESSION_TONE = { Scheduled: "blue", Held: "green", Cancelled: "slate" };
 export const ATTENDANCE_TONE = { Present: "green", Leave: "blue", "Leave requested": "amber", Absent: "red" };
 export const VISIT_TONE = { Planned: "blue", Submitted: "green", Cancelled: "slate" };
-export const HONORARIUM_TONE = { "Rate not set": "amber", Due: "blue", Paid: "green" };
+export const HONORARIUM_TONE = { "Rate not set": "amber", "Awaiting approval": "amber", "Ready to pay": "blue", Paid: "green" };
 export const HONORARIUM_KIND = { Session: "Session (trainer)", Coordination: "Coordination", MonitoringVisit: "Monitoring visit" };

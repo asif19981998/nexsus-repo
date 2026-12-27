@@ -32,7 +32,6 @@ public class InternshipBatchesController(IBatchService batches) : ControllerBase
     [HasPermission(Permissions.BatchView)]
     public async Task<ActionResult<List<BatchDto>>> List() => Ok(await batches.ListAsync());
 
-    /// <summary>Create a batch. Over the cl.6 limits the response is 400 with code "needs_override" until an override reason is sent.</summary>
     [HttpPost]
     [HasPermission(Permissions.BatchManage)]
     public async Task<ActionResult<BatchDto>> Create(CreateBatchRequest request) => Ok(await batches.CreateAsync(request));
@@ -41,7 +40,6 @@ public class InternshipBatchesController(IBatchService batches) : ControllerBase
     [HasPermission(Permissions.BatchView)]
     public async Task<ActionResult<BatchDto>> Get(long id) => Ok(await batches.GetAsync(id));
 
-    /// <summary>Edit a batch. Same "needs_override" flow as create when the new values go over a cl.6 limit.</summary>
     [HttpPut("{id:long}")]
     [HasPermission(Permissions.BatchManage)]
     public async Task<ActionResult<BatchDto>> Update(long id, UpdateBatchRequest request) => Ok(await batches.UpdateAsync(id, request));
@@ -54,7 +52,7 @@ public class InternshipBatchesController(IBatchService batches) : ControllerBase
 /// <summary>The signed-in student's own programme, application and internship.</summary>
 [ApiController]
 [Route("api/v1/internship/me")]
-public class MyInternshipController(IStudentInternshipService me, IBatchService batches) : ControllerBase
+public class MyInternshipController(IStudentInternshipService me) : ControllerBase
 {
     [HttpGet("eligibility")]
     [HasPermission(Permissions.ProgrammeView)]
@@ -62,7 +60,7 @@ public class MyInternshipController(IStudentInternshipService me, IBatchService 
 
     [HttpGet("open-batches")]
     [HasPermission(Permissions.ProgrammeView)]
-    public async Task<ActionResult<List<BatchDto>>> OpenBatches() => Ok(await batches.ListOpenAsync());
+    public async Task<ActionResult<List<BatchDto>>> OpenBatches() => Ok(await me.ListOpenBatchesAsync());
 
     /// <summary>The latest application with its internship, or 204 when the student has none.</summary>
     [HttpGet("application")]
@@ -205,8 +203,26 @@ public class InternshipBillsController(IBillService bills) : ControllerBase
     [HasPermission(Permissions.BillView)]
     public async Task<ActionResult<List<BillRowDto>>> List([FromQuery] string? status) => Ok(await bills.ListAsync(status));
 
+    /// <summary>Step one of a payment. The account that approves cannot pay the same bill. Returns the refreshed list for the status filter.</summary>
+    [HttpPost("{applicationId:long}/{month:regex(^\\d{{4}}-\\d{{2}}$)}/approve")]
+    [HasPermission(Permissions.BillApprove)]
+    public async Task<ActionResult<List<BillRowDto>>> Approve(long applicationId, string month, [FromQuery] string? status)
+    {
+        await bills.ApproveAsync(applicationId, month);
+        return Ok(await bills.ListAsync(status));
+    }
+
+    /// <summary>Takes back an approval that is not paid yet.</summary>
+    [HttpPost("{applicationId:long}/{month:regex(^\\d{{4}}-\\d{{2}}$)}/send-back")]
+    [HasPermission(Permissions.BillApprove, Permissions.BillPay)]
+    public async Task<ActionResult<List<BillRowDto>>> SendBack(long applicationId, string month, ReasonRequest request, [FromQuery] string? status)
+    {
+        await bills.SendBackAsync(applicationId, month, request);
+        return Ok(await bills.ListAsync(status));
+    }
+
     /// <summary>
-    /// Records a bill as paid, after paying it outside the system: multipart with the <c>transactionRef</c> (bKash TrxID
+    /// Step two, at the Commission by another account: records an approved bill as paid, after paying it outside the system: multipart with the <c>transactionRef</c> (bKash TrxID
     /// or bank reference) and an optional <c>proof</c> receipt. Returns the refreshed list for the given status filter.
     /// </summary>
     [HttpPost("{applicationId:long}/{month:regex(^\\d{{4}}-\\d{{2}}$)}/pay")]
@@ -262,6 +278,11 @@ public class AttendanceAdminController(IAttendanceService attendance) : Controll
     public async Task<ActionResult<AdminAttendanceDayDto>> Day([FromQuery] DateOnly? date, [FromQuery] long? departmentId) =>
         Ok(await attendance.ListDayAsync(date, departmentId));
 
+    /// <summary>Marks many interns present or absent for one day. Returns the whole day.</summary>
+    [HttpPost("day")]
+    [HasPermission(Permissions.AttendanceManage)]
+    public async Task<ActionResult<AdminAttendanceDayDto>> SaveDay(SaveAttendanceDayRequest request) => Ok(await attendance.SaveDayAsync(request));
+
     /// <summary>One intern's month, day by day. <c>month</c> is yyyy-MM (default this month).</summary>
     [HttpGet("interns/{applicationId:long}")]
     [HasPermission(Permissions.InternViewAll, Permissions.InternViewAssigned)]
@@ -269,15 +290,15 @@ public class AttendanceAdminController(IAttendanceService attendance) : Controll
         Ok(await attendance.GetInternMonthAsync(applicationId, month));
 
     [HttpGet("holidays")]
-    [HasPermission(Permissions.BatchManage)]
+    [HasPermission(Permissions.SettingsManage)]
     public async Task<ActionResult<List<HolidayDto>>> Holidays() => Ok(await attendance.ListHolidaysAsync());
 
     [HttpPost("holidays")]
-    [HasPermission(Permissions.BatchManage)]
+    [HasPermission(Permissions.SettingsManage)]
     public async Task<ActionResult<HolidayDto>> AddHoliday(HolidayRequest request) => Ok(await attendance.AddHolidayAsync(request));
 
     [HttpDelete("holidays/{id:long}")]
-    [HasPermission(Permissions.BatchManage)]
+    [HasPermission(Permissions.SettingsManage)]
     public async Task<IActionResult> RemoveHoliday(long id)
     {
         await attendance.RemoveHolidayAsync(id);
@@ -286,19 +307,19 @@ public class AttendanceAdminController(IAttendanceService attendance) : Controll
 
     /// <summary>The weekly off days. Nobody punches on them and they are not working days for attendance or allowance.</summary>
     [HttpGet("weekend")]
-    [HasPermission(Permissions.BatchManage)]
+    [HasPermission(Permissions.SettingsManage)]
     public async Task<ActionResult<WeekendDto>> Weekend() => Ok(await attendance.GetWeekendAsync());
 
     [HttpPut("weekend")]
-    [HasPermission(Permissions.BatchManage)]
+    [HasPermission(Permissions.SettingsManage)]
     public async Task<ActionResult<WeekendDto>> SetWeekend(WeekendRequest request) => Ok(await attendance.SetWeekendAsync(request));
 
     [HttpGet("departments")]
-    [HasPermission(Permissions.BatchManage)]
+    [HasPermission(Permissions.SettingsManage)]
     public async Task<ActionResult<List<DepartmentLocationDto>>> Departments() => Ok(await attendance.ListDepartmentLocationsAsync());
 
     [HttpPut("departments/{id:long}/location")]
-    [HasPermission(Permissions.BatchManage)]
+    [HasPermission(Permissions.SettingsManage)]
     public async Task<ActionResult<DepartmentLocationDto>> SetLocation(long id, DepartmentLocationRequest request) =>
         Ok(await attendance.SetDepartmentLocationAsync(id, request));
 }

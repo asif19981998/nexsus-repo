@@ -26,7 +26,7 @@ public sealed class SoftSkillSetupService(IUnitOfWork uow, IClock clock) : ISoft
         var s = await GetSnapshotAsync();
         var p = s.Policy;
         return new SoftSkillSetupDto(
-            new SoftSkillPolicyDto(p.SeatsPerUniversity, p.MaxBatchesPerYear, p.MinStudyYear, p.MaxStudyYear, p.DurationMonths, p.TotalHours,
+            new SoftSkillPolicyDto(p.MinStudyYear, p.MaxStudyYear, p.DurationMonths, p.TotalHours,
                 p.MonthlyStipend, p.MinAttendancePct, p.StipendMinAttendancePct, p.ApprovedLeaveCountsAsPresent, p.ReportWorkingDays,
                 p.AssessmentMaxMarks, p.AssessmentPassMarks, p.MinStatementLength, p.MinReportLength, p.MinFinalReportLength,
                 p.TrainerRatePerSession, p.CoordinatorRatePerUniversityGroup, p.ExpertRatePerVisit),

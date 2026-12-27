@@ -12,7 +12,7 @@ public class Notification
     public DateTime CreatedAt { get; set; }
 }
 
-/// <summary>Who did what, when. Written for every state change.</summary>
+/// <summary>Who did what, when. No longer written or read; the table stays so the old entries are kept.</summary>
 public class AuditLog
 {
     public const int MaxDetailsLength = 2000;

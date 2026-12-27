@@ -44,11 +44,11 @@ public class GradeBand : Entity<long>
 /// </summary>
 public class InternshipPolicy : Entity<long>
 {
-    public int BatchSize { get; set; } = 20;                // cl.6 (ka)
-    public int MaxBatchesPerYear { get; set; } = 2;         // cl.6 (kha)
+    public int BatchSize { get; set; } = 20;                // cl.6 (ka); not enforced: each batch sets its own seats
+    public int MaxBatchesPerYear { get; set; } = 2;         // cl.6 (kha); not enforced
     public int MinMonths { get; set; } = 3;                 // cl.8
     public int MaxMonths { get; set; } = 6;                 // cl.8
-    public decimal MonthlyAllowance { get; set; } = 20000;  // cl.10 (ka), excluding VAT and tax
+    public decimal MonthlyAllowance { get; set; } = 20000;  // cl.10 (ka); only suggested when a batch is opened: each batch sets its own
     public int MinAttendancePct { get; set; } = 80;         // cl.11 (nya)
     public int ReportWorkingDays { get; set; } = 15;        // cl.11 (ta)
     public int GraduateWindowMonths { get; set; } = 12;     // cl.7 (kha, ga)
@@ -92,6 +92,12 @@ public class University : Entity<long>
     public bool IsPublic { get; set; } = true;
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
+
+    /// <summary>
+    /// When the Commission registered it as an institution; it stays one even if its only account is not approved. Null for
+    /// a bare name from older data and for institutions registered before this was kept, which are known by their accounts.
+    /// </summary>
+    public DateTime? RegisteredAt { get; set; }
 
     // Contact details, set when the Commission registers the institution as a reviewer.
     public const int MaxContactLength = 200;

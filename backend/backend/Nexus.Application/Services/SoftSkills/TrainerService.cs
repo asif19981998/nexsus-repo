@@ -14,7 +14,7 @@ using Nexus.Domain.Enums;
 namespace Nexus.Application.Services.SoftSkills;
 
 /// <summary>
-/// cl.12: university teachers register as trainers; the Commission approves them and records the Training of Trainers.
+/// cl.12: university teachers register as trainers; the Commission or their own institution approves them and records the Training of Trainers.
 /// Only an approved trainer with the ToT can be given sessions or nominated as coordinator.
 /// </summary>
 public interface ITrainerService
@@ -32,8 +32,8 @@ public interface ITrainerService
 }
 
 public sealed class TrainerService(
-    IUnitOfWork uow, ICurrentUserService me, IClock clock, IAuditService audit, INotificationService notify,
-    IRequirementService requirements) : ITrainerService
+    IUnitOfWork uow, ICurrentUserService me, IClock clock, INotificationService notify,
+    IRequirementService requirements, IInstitutionScope scope) : ITrainerService
 {
     private const int MinStatementLength = 30;
 
@@ -106,8 +106,7 @@ public sealed class TrainerService(
         foreach (var d in checklist.Rows.Where(x => x.Document is not null && !already.Contains(x.Document.Id)).Select(x => x.Document!))
             await uow.Documents.AttachAsync(new ApplicationDocument { Module = Modules.SoftSkillTrainer, ApplicationId = registration.Id, UserDocumentId = d.Id });
 
-        await audit.LogAsync("softskill.trainer.apply", "SoftSkillTrainer", registration.Id, $"{me.FullName} registered as a trainer");
-        await notify.NotifyHoldersAsync(Permissions.SoftSkill.TrainerReview, "New Soft Skill trainer registration",
+        await notify.NotifyHoldersAsync(Permissions.SoftSkill.TrainerReview, registration.UniversityId, "New Soft Skill trainer registration",
             $"{me.FullName} ({profile.University?.Name}) registered as a trainer.", Links.SoftSkillTrainerRegistration(registration.Id));
         await uow.SaveChangesAsync();
         return await GetMineAsync();
@@ -121,7 +120,8 @@ public sealed class TrainerService(
             if (!Enum.TryParse<TrainerStatus>(status, true, out var parsed) || !Enum.IsDefined(parsed)) throw new BadRequestException("Unknown trainer status.");
             s = parsed;
         }
-        return (await uow.SoftSkillTrainers.ListAsync(s, universityId)).Select(t => SoftSkillMapper.Trainer(t, t.User)).ToList();
+        // An institution sees its own teachers, whatever university is asked for.
+        return (await uow.SoftSkillTrainers.ListAsync(s, await scope.IdAsync() ?? universityId)).Select(t => SoftSkillMapper.Trainer(t, t.User)).ToList();
     }
 
     public async Task<TrainerDto> GetAsync(long id) => await DtoAsync(await LoadAsync(id));
@@ -131,7 +131,6 @@ public sealed class TrainerService(
         var t = await LoadAsync(id);
         if (t.Status is not (TrainerStatus.Submitted or TrainerStatus.Suspended)) throw new BadRequestException("Only a registration waiting for a decision, or a suspended one, can be approved.");
         Decide(t, TrainerStatus.Approved, r.Note);
-        await audit.LogAsync("softskill.trainer.approve", "SoftSkillTrainer", id, r.Note);
         await notify.NotifyAsync(t.UserId, "Trainer registration approved",
             t.TotCompleted ? "You can now be given Soft Skill sessions." : "Complete the UGC Training of Trainers before you are given sessions (cl.12 খ).", Links.SoftSkillTrainer);
         await uow.SaveChangesAsync();
@@ -144,7 +143,6 @@ public sealed class TrainerService(
         if (t.Status != TrainerStatus.Submitted) throw new BadRequestException("Only a registration waiting for a decision can be rejected.");
         if (string.IsNullOrWhiteSpace(r.Note)) throw new BadRequestException("Give a reason.");
         Decide(t, TrainerStatus.Rejected, r.Note);
-        await audit.LogAsync("softskill.trainer.reject", "SoftSkillTrainer", id, r.Note);
         await notify.NotifyAsync(t.UserId, "Trainer registration not approved", r.Note.Trim(), Links.SoftSkillTrainer);
         await uow.SaveChangesAsync();
         return await DtoAsync(t);
@@ -156,7 +154,6 @@ public sealed class TrainerService(
         if (t.Status != TrainerStatus.Approved) throw new BadRequestException("Only an approved trainer can be suspended.");
         if (string.IsNullOrWhiteSpace(r.Note)) throw new BadRequestException("Give a reason.");
         Decide(t, TrainerStatus.Suspended, r.Note);
-        await audit.LogAsync("softskill.trainer.suspend", "SoftSkillTrainer", id, r.Note);
         await notify.NotifyAsync(t.UserId, "Trainer registration suspended", r.Note.Trim(), Links.SoftSkillTrainer);
         await uow.SaveChangesAsync();
         return await DtoAsync(t);
@@ -172,7 +169,6 @@ public sealed class TrainerService(
         t.TotCompleted = true;
         t.TotCompletedOn = on;
         t.TotReference = string.IsNullOrEmpty(reference) ? null : reference;
-        await audit.LogAsync("softskill.trainer.tot", "SoftSkillTrainer", id, $"ToT {on:yyyy-MM-dd} {t.TotReference}");
         await notify.NotifyAsync(t.UserId, "ToT recorded", "Your Training of Trainers is recorded (cl.12 খ).", Links.SoftSkillTrainer);
         await uow.SaveChangesAsync();
         return await DtoAsync(t);
@@ -212,7 +208,8 @@ public sealed class TrainerService(
 
     private async Task<SoftSkillTrainer> LoadAsync(long id)
     {
-        var t = await uow.SoftSkillTrainers.GetByIdAsync(id) ?? throw new NotFoundException("Trainer", id);
+        var t = await uow.SoftSkillTrainers.GetByIdAsync(id);
+        if (t is null || !await scope.CoversAsync(t.UniversityId)) throw new NotFoundException("Trainer", id);
         return await uow.SoftSkillTrainers.GetForUserAsync(t.UserId) ?? t;
     }
 

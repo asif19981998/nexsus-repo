@@ -10,7 +10,8 @@ import { useSetup } from "@/components/layout/InternshipShell";
 import { useApiQuery, useSession } from "@/hooks/useApi";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/formatters";
-import { MANAGE_TABS, P, allowed, isApplicant, roleLabel } from "@/lib/internshipPermissions";
+import { MANAGE_TABS, P, allowed, isApplicant, accountLabel } from "@/lib/internshipPermissions";
+import { EP } from "@/lib/exchangePermissions";
 import { SP, SS_MANAGE_TABS } from "@/lib/softskillPermissions";
 import {
   ActionList,
@@ -76,7 +77,9 @@ function Dashboard() {
     internOverview: useApiQuery(can(P.overviewView) ? "/internship/overview" : null),
     ssOverview: useApiQuery(can(SP.overviewView) ? "/softskill/overview" : null),
     myInterns: useApiQuery(mentorOnly ? "/internship/interns?status=Active" : null),
-    reviewQueue: useApiQuery(can(P.usersView) ? "/users?toReview=true" : null),
+    reviewQueue: useApiQuery(can(P.documentsReview) ? "/users?toReview=true" : null),
+    accountRequests: useApiQuery(can(P.usersManage) ? "/account-requests" : null),
+    exchange: useApiQuery(can(EP.view) ? "/exchange/proposals" : null),
     // Chart sources for Commission staff.
     internsAll: useApiQuery(can(P.internViewAll) ? "/internship/interns?status=Active" : null),
     bills: useApiQuery(can(P.billView) ? "/internship/bills" : null),
@@ -97,7 +100,7 @@ function Dashboard() {
   const internTab = (tab) => (allowed(show, MANAGE_TABS.find((t) => t.value === tab)?.perm) ? `/internship/manage?tab=${tab}` : null);
   const ssTab = (tab) => (allowed(show, SS_MANAGE_TABS.find((t) => t.value === tab)?.perm) ? `/softskill/manage?tab=${tab}` : null);
 
-  const actions = buildActions({ q, today, can: show, internTab, ssTab });
+  const actions = buildActions({ q, today, can: show, internTab, ssTab, userId: user.id });
 
   const internsAll = q.internsAll.data || [];
   const bills = (q.bills.data || []).filter((b) => b.status !== "Accruing");
@@ -113,7 +116,7 @@ function Dashboard() {
     <div className="space-y-6">
       <PageHeader
         title={`${greeting(hour)}, ${user.fullName.split(" ")[0]}`}
-        description={`${formatDate(today, "EEEE, dd MMMM yyyy")} · ${[roleLabel(user.role), user.designation, user.department].filter(Boolean).join(" · ")}`}
+        description={`${formatDate(today, "EEEE, dd MMMM yyyy")} · ${[accountLabel(user), user.designation, user.department].filter(Boolean).join(" · ")}`}
         actions={
           PREVIEW_ENABLED ? (
             <Link href={preview ? "/dashboard" : "/dashboard?preview=1"} className={buttonClass({ size: "sm", variant: "outline" })}>
@@ -192,7 +195,7 @@ function Dashboard() {
 }
 
 /** Everything waiting on this person, most urgent first. */
-function buildActions({ q, today, can, internTab, ssTab }) {
+function buildActions({ q, today, can, internTab, ssTab, userId }) {
   const items = [];
   const add = (item) => items.push(item);
   const daysTo = (date) => differenceInCalendarDays(parseISO(date), parseISO(today));
@@ -207,16 +210,38 @@ function buildActions({ q, today, can, internTab, ssTab }) {
   const ss = q.ssOverview.data;
   if (ss) {
     [
-      [ss.applicationsToScreen, "applications to screen", "applications"],
-      [ss.trainersPending, "trainer registrations waiting", "trainers"],
-      [ss.stipendsReady, "stipends ready to pay", "stipends"],
+      [ss.applicationsToScreen, "applications to screen", "applications", SP.applicationScreen],
+      [ss.trainersPending, "trainer registrations waiting", "trainers", SP.trainerReview],
+      [ss.stipendsToApprove, "stipends to approve", "stipends", SP.stipendApprove],
+      [ss.stipendsReady, "approved stipends to pay", "stipends", SP.stipendPay],
     ]
-      .filter(([n]) => n > 0)
-      .forEach(([n, label, tab]) => add({ key: `ss-${tab}`, count: n, label, module: "Soft Skill", href: ssTab(tab) }));
+      .filter(([n, , , perm]) => n > 0 && can(perm))
+      .forEach(([n, label, tab]) => add({ key: `ss-${label}`, count: n, label, module: "Soft Skill", href: ssTab(tab) }));
   }
 
+  const proposals = q.exchange.data || [];
+  [
+    [EP.decide, "Submitted", "exchange courses to accept"],
+    [EP.manage, "Rejected", "exchange courses UGC rejected"],
+    [EP.decide, "Accepted", "accepted exchange courses to pay"],
+  ].forEach(([perm, status, label]) => {
+    const count = can(perm) ? proposals.filter((p) => p.status === status).length : 0;
+    if (count) add({ key: `ex-${status}`, count, label, module: "Exchange", href: "/exchange" });
+  });
+
   const review = q.reviewQueue.data;
-  if (review?.length) add({ key: "users-review", count: review.length, label: "people with documents to verify", module: "Users", href: "/internship/users" });
+  if (review?.length) add({ key: "users-review", count: review.length, label: "people with documents to verify", module: "Users", href: "/internship/users?tab=review" });
+
+  // Accounts this person asked for are someone else's to approve.
+  const accounts = (q.accountRequests.data || []).filter((r) => r.requestedById !== userId).length;
+  if (accounts)
+    add({
+      key: "accounts-approve",
+      count: accounts,
+      label: accounts === 1 ? "new account to approve" : "new accounts to approve",
+      module: "Accounts",
+      href: "/internship/users?tab=approval",
+    });
 
   // Mentor
   const interns = q.myInterns.data || [];

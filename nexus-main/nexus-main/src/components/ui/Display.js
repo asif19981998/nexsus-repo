@@ -40,6 +40,7 @@ const statusStyles = {
   withheld: "bg-opportunity text-white",
   "report due": "bg-ocean text-white",
   "awaiting evaluation": "bg-opportunity text-white",
+  "awaiting approval": "bg-opportunity text-white",
   "ready to pay": "bg-ocean text-white",
   accruing: "bg-nexus-700 text-cream",
   "revision requested": "bg-[#c26a3a] text-white",

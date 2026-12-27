@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { AlertTriangle, Copy, FileText, Wallet } from "lucide-react";
-import { Badge, Button, Input, Modal, Select } from "@/components/ui";
-import { useAction, useApiQuery } from "@/hooks/useApi";
+import { Badge, Button, Input, Modal, Select, Textarea } from "@/components/ui";
+import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { useOpenFile } from "@/hooks/useOpenDocument";
 import { api } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/formatters";
+import { isInstitution } from "@/lib/internshipPermissions";
 
 export const PAYOUT_METHODS = [
   { value: "Bkash", label: "bKash" },
@@ -233,10 +234,89 @@ export function PaymentDetails({ payment, className }) {
   );
 }
 
+/** Under the status of an approved or paid row: who approved it. */
+export function ApprovedBy({ approval }) {
+  return approval?.by ? <p className="max-w-44 text-xs whitespace-normal text-secondary">Approved by {approval.by}</p> : null;
+}
+
 /**
- * Records a payment made outside the system. The payer sees the payee's account in full, sends the money, then
+ * The buttons of a payment's two steps, approve and pay. At the Commission, whoever approved a row sees that someone else
+ * must pay it; the API refuses it too. An institution's one account does both. Pass null for a step this person cannot do.
+ */
+export function PaymentSteps({ status, approval, payLabel = "Pay", busy, onApprove, onPay, onSendBack }) {
+  const { user } = useSession();
+  if (status === "Awaiting approval")
+    return onApprove ? (
+      <Button size="sm" disabled={busy} onClick={onApprove}>
+        Approve
+      </Button>
+    ) : null;
+  if (status !== "Ready to pay") return null;
+  const mine = !isInstitution(user) && approval?.byId != null && approval.byId === user?.id;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {onPay && !mine ? (
+        <Button size="sm" disabled={busy} onClick={onPay}>
+          {payLabel}
+        </Button>
+      ) : null}
+      {mine ? <span className="w-32 text-xs whitespace-normal text-secondary">You approved it; another account pays.</span> : null}
+      {onApprove || onPay ? (
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onSendBack}>
+          Send back
+        </Button>
+      ) : null}
+    </span>
+  );
+}
+
+/** Takes an approval back with a reason. target: { title }; onSubmit(reason) posts it and throws on failure. */
+export function SendBackModal({ target, onClose, onSubmit }) {
+  return (
+    <Modal open={Boolean(target)} onClose={onClose} title="Send back for approval" description={target?.title}>
+      {target ? <SendBackForm key={target.title} onClose={onClose} onSubmit={onSubmit} /> : null}
+    </Modal>
+  );
+}
+
+function SendBackForm({ onClose, onSubmit }) {
+  const { run, busy } = useAction();
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const submit = async () => {
+    setError("");
+    try {
+      await run(() => onSubmit(reason.trim()), "Sent back", { silentError: true });
+      onClose();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  return (
+    <div className="space-y-4">
+      <Textarea label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={500} hint="The person who approved it is told." required />
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button onClick={submit} disabled={busy || !reason.trim()}>
+          Send back
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Step two, for an approved row: records a payment made outside the system. The payer sees the payee's account in full, sends the money, then
  * enters the bKash TrxID or bank reference and, optionally, attaches the receipt.
- * target: { payeeId, payeeName, amount, title, okMessage? }; onSubmit(formData) posts it, throws on failure and resolves truthy on success.
+ * target: { payeeId, payeeName, amount, title, okMessage?, accountPath? }; `accountPath` is where the API gives the account of a payee
+ * who is not a person (an institution); onSubmit(formData) posts it, throws on failure and resolves truthy on success.
  */
 export function PayModal({ target, onClose, onSubmit }) {
   return (
@@ -248,7 +328,7 @@ export function PayModal({ target, onClose, onSubmit }) {
 }
 
 function PayForm({ target, onClose, onSubmit }) {
-  const account = useApiQuery(`/payout-accounts/${target.payeeId}`);
+  const account = useApiQuery(target.accountPath || `/payout-accounts/${target.payeeId}`);
   const { run, busy } = useAction();
   const [reference, setReference] = useState("");
   const [proof, setProof] = useState(null);
@@ -282,7 +362,7 @@ function PayForm({ target, onClose, onSubmit }) {
       ) : account.error ? (
         <p role="alert" className="flex items-start gap-2 rounded-lg bg-[#f7f1e6] p-3 text-xs text-opportunity-dark">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          {account.error.status === 404
+          {account.error.status === 404 && !target.accountPath
             ? `${target.payeeName} has not added a payment account yet. Ask them to add bKash, Nagad, Rocket or bank details on their profile.`
             : account.error.message}
         </p>

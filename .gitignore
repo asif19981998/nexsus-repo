@@ -5,6 +5,8 @@ obj/
 *.user
 *.suo
 appsettings.Development.json
+# uploaded documents and payment receipts (personal data)
+private-files/
 
 # Node / Next.js
 node_modules/

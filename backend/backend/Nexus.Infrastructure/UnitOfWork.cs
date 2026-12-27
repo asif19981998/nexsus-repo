@@ -1,4 +1,6 @@
+using Microsoft.EntityFrameworkCore;
 using Nexus.Application.Data;
+using Nexus.BuildingBlocks.Exceptions;
 using Nexus.Domain.Entities.Common;
 using Nexus.Domain.Entities.Documents;
 using Nexus.Domain.Entities.Identity;
@@ -14,7 +16,6 @@ public class UnitOfWork(
     IUserRepository users,
     IPermissionRepository permissions,
     INotificationRepository notifications,
-    IRepository<AuditLog> auditLogs,
     IRepository<EmailMessage> emails,
     IRepository<StudentProfile> studentProfiles,
     IRepository<Education> educations,
@@ -31,7 +32,8 @@ public class UnitOfWork(
     ISoftSkillTrainerRepository softSkillTrainers,
     ISoftSkillTraineeRepository softSkillTrainees,
     ISoftSkillVisitRepository softSkillVisits,
-    ISoftSkillHonorariumRepository softSkillHonoraria) : IUnitOfWork
+    ISoftSkillHonorariumRepository softSkillHonoraria,
+    IExchangeProposalRepository exchangeProposals) : IUnitOfWork
 {
     public IInternshipBatchRepository Batches => batches;
     public IInternshipApplicationRepository Applications => applications;
@@ -39,7 +41,6 @@ public class UnitOfWork(
     public IUserRepository Users => users;
     public IPermissionRepository Permissions => permissions;
     public INotificationRepository Notifications => notifications;
-    public IRepository<AuditLog> AuditLogs => auditLogs;
     public IRepository<EmailMessage> Emails => emails;
     public IRepository<StudentProfile> StudentProfiles => studentProfiles;
     public IRepository<Education> Educations => educations;
@@ -60,7 +61,19 @@ public class UnitOfWork(
     public ISoftSkillVisitRepository SoftSkillVisits => softSkillVisits;
     public ISoftSkillHonorariumRepository SoftSkillHonoraria => softSkillHonoraria;
 
-    public Task<int> SaveChangesAsync(CancellationToken ct = default) => ctx.SaveChangesAsync(ct);
+    public IExchangeProposalRepository ExchangeProposals => exchangeProposals;
+
+    public async Task<int> SaveChangesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            return await ctx.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("Someone else changed this at the same moment. Load it again and check before you continue.");
+        }
+    }
 
     public async Task<IUnitOfWorkTransaction> BeginTransactionAsync() => new Transaction(await ctx.Database.BeginTransactionAsync());
 

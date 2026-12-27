@@ -24,7 +24,7 @@ public interface IApplicationAdminService
 }
 
 public sealed class ApplicationAdminService(
-    IUnitOfWork uow, ISetupService setup, IClock clock, IAuditService audit, INotificationService notify, ApplicationWorkflow workflow)
+    IUnitOfWork uow, ISetupService setup, IClock clock, INotificationService notify, ApplicationWorkflow workflow, IInstitutionScope scope)
     : IApplicationAdminService
 {
     private static readonly ApplicationStatus[] Rejectable =
@@ -40,7 +40,7 @@ public sealed class ApplicationAdminService(
             if (!StatusLabels.TryParseApplication(status, out var parsed)) throw new BadRequestException("Unknown application status.");
             s = parsed;
         }
-        var apps = await uow.Applications.ListAsync(batchId, s);
+        var apps = await uow.Applications.ListAsync(batchId, s, await scope.IdAsync());
         return apps
             .OrderByDescending(a => a.AppliedAt)
             .ThenByDescending(a => a.Id)
@@ -55,8 +55,7 @@ public sealed class ApplicationAdminService(
         var app = await LoadAsync(id);
         if (app.Status != ApplicationStatus.Submitted) throw new BadRequestException("Only submitted applications can be shortlisted.");
         workflow.SetStatus(app, ApplicationStatus.Shortlisted, "Invited to the selection test");
-        await audit.LogAsync("application.shortlist", "InternshipApplication", id, "Shortlisted");
-        await notify.NotifyAsync(app.StudentId, "You are shortlisted", "UGC invited you to the selection test (written, oral or online).", Links.Student, email: true);
+        await notify.NotifyAsync(app.StudentId, "You are shortlisted", "You are invited to the selection test (written, oral or online).", Links.Student, email: true);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
@@ -69,7 +68,6 @@ public sealed class ApplicationAdminService(
         if (string.IsNullOrWhiteSpace(reason)) throw new BadRequestException("Give a reason for the rejection.");
         app.RejectionReason = reason;
         workflow.SetStatus(app, ApplicationStatus.Rejected, reason);
-        await audit.LogAsync("application.reject", "InternshipApplication", id, reason);
         await notify.NotifyAsync(app.StudentId, "Application update", "Your UGC internship application was not successful.", Links.Student);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
@@ -85,7 +83,6 @@ public sealed class ApplicationAdminService(
         app.ExamMode = mode;
         app.ExamDate = r.Date;
         app.ExamScore = score;
-        await audit.LogAsync("exam.record", "InternshipApplication", id, $"{mode} test, score {score}");
         await notify.NotifyAsync(app.StudentId, "Test result recorded", $"Your {mode.ToString().ToLowerInvariant()} test result ({score}/100) is recorded.", Links.Student);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
@@ -101,8 +98,7 @@ public sealed class ApplicationAdminService(
             throw new BadRequestException($"All {app.Batch.Capacity} seats are filled. Waitlist this candidate instead (cl.6).");
 
         workflow.SetStatus(app, ApplicationStatus.Selected, "Selected for the batch");
-        await audit.LogAsync("application.select", "InternshipApplication", id, $"Selected for {app.Batch.Code}");
-        await notify.NotifyAsync(app.StudentId, "You are selected", $"Congratulations. You are selected for {app.Batch.Name}. UGC will place you in a department.", Links.Student);
+        await notify.NotifyAsync(app.StudentId, "You are selected", $"Congratulations. You are selected for {app.Batch.Name}. You will be placed in a department next.", Links.Student);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
@@ -113,7 +109,6 @@ public sealed class ApplicationAdminService(
         if (app.Status != ApplicationStatus.Shortlisted) throw new BadRequestException("Only shortlisted candidates can be waitlisted.");
         if (app.ExamScore is null) throw new BadRequestException("Record the test score first.");
         workflow.SetStatus(app, ApplicationStatus.Waitlisted, "Waitlisted — seats full");
-        await audit.LogAsync("application.waitlist", "InternshipApplication", id, "Waitlisted");
         await notify.NotifyAsync(app.StudentId, "You are on the waiting list", "A seat will be offered if one opens.", Links.Student);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
@@ -149,7 +144,6 @@ public sealed class ApplicationAdminService(
         app.Internship = it;
         workflow.SetStatus(app, ApplicationStatus.Active, $"Placed in {dept.Name}");
 
-        await audit.LogAsync("intern.place", "InternshipApplication", id, $"Placed in {dept.Name} with {mentor.FullName} ({start:yyyy-MM-dd} → {end:yyyy-MM-dd})");
         await notify.NotifyAsync(app.StudentId, "Internship placement", $"You are placed in {dept.Name}, starting {start:dd MMM yyyy}. Your mentor is {mentor.FullName}.", Links.Student, email: true);
         await notify.NotifyAsync(mentor.Id, "New intern assigned", $"{app.Student.FullName} joins {dept.Name} under your supervision from {start:dd MMM yyyy}.", Links.Intern(app.Id), email: true);
         await uow.SaveChangesAsync();
@@ -158,8 +152,11 @@ public sealed class ApplicationAdminService(
         return await DetailAsync(await LoadAsync(id));
     }
 
-    private async Task<InternshipApplication> LoadAsync(long id) =>
-        await uow.Applications.GetDetailAsync(id) ?? throw new NotFoundException("Application", id);
+    private async Task<InternshipApplication> LoadAsync(long id)
+    {
+        var app = await uow.Applications.GetDetailAsync(id);
+        return app is not null && await scope.CoversAsync(app.Batch.InstitutionId) ? app : throw new NotFoundException("Application", id);
+    }
 
     private async Task<ApplicationDetailDto> DetailAsync(InternshipApplication app) =>
         InternshipMapper.Detail(app, await setup.GetSnapshotAsync(), clock.Today, await InternshipMapper.AttachedAsync(uow, app.Id));

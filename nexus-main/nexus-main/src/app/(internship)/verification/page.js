@@ -62,8 +62,8 @@ function StatusSummary({ docs }) {
 }
 
 /**
- * An institution account's queue: the university documents (transcript, studentship and degree certificates,
- * student ID) of students whose main education is at this institution, one row per student. Reviewing a student
+ * An institution account's queue: every document (identity, academic, CV…) of students whose main education is at this
+ * institution, one row per student. Reviewing a student
  * opens all their documents together: verify each (or all at once) so the student can use them in applications,
  * or send one back for a new file.
  */
@@ -114,7 +114,7 @@ export default function VerificationPage() {
     <div className="space-y-4">
       <PageHeader
         title={data ? `Document verification · ${data.institution}` : "Document verification"}
-        description="Your students' university documents, one row per student. Open a student to check every file against your records: verify them so the student can use them in their applications, or send one back with what is wrong."
+        description="Your students' documents, one row per student. Open a student to check every file against your records: verify them so the student can use them in their applications, or send one back with what is wrong."
       />
 
       <Tabs value={status} onChange={setStatus}>

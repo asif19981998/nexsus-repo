@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Nexus.Domain.Entities.Common;
 using Nexus.Domain.Entities.Documents;
+using Nexus.Domain.Entities.Exchange;
 using Nexus.Domain.Entities.Identity;
 using Nexus.Domain.Entities.Internships;
 using Nexus.Domain.Entities.Setup;
@@ -61,6 +62,9 @@ public class NexusDbContext(DbContextOptions<NexusDbContext> options) : Identity
     public DbSet<SoftSkillLearningReport> SoftSkillLearningReports => Set<SoftSkillLearningReport>();
     public DbSet<SoftSkillMonitoringVisit> SoftSkillMonitoringVisits => Set<SoftSkillMonitoringVisit>();
     public DbSet<SoftSkillHonorarium> SoftSkillHonoraria => Set<SoftSkillHonorarium>();
+
+    public DbSet<InstitutionBankAccount> InstitutionBankAccounts => Set<InstitutionBankAccount>();
+    public DbSet<ExchangeProposal> ExchangeProposals => Set<ExchangeProposal>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();

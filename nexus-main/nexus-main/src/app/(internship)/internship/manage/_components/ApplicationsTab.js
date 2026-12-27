@@ -241,7 +241,7 @@ export function ApplicationsTab() {
             ),
           },
           { key: "status", label: "Status", render: (x) => <StatusCell app={x} /> },
-          { key: "prefs", label: "Preferred", render: (x) => x.preferredDepartments.join(", ") },
+          { key: "prefs", label: "Preferred", render: (x) => x.preferredDepartments.join(", ") || "—" },
           { key: "at", label: "Applied", render: (x) => formatDate(x.appliedAt) },
           {
             key: "actions",
@@ -373,7 +373,7 @@ export function ApplicationsTab() {
         open={modal?.type === "place"}
         onClose={closeModal}
         title="Place in a UGC department"
-        description={modal ? `${modal.app.student.name} · asked for ${modal.app.preferredDepartments.join(", ")}` : ""}
+        description={modal ? [modal.app.student.name, modal.app.preferredDepartments.length ? `asked for ${modal.app.preferredDepartments.join(", ")}` : null].filter(Boolean).join(" · ") : ""}
         size="lg"
       >
         <div className="space-y-4">

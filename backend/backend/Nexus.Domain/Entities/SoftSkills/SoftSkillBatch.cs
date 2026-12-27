@@ -6,7 +6,8 @@ using Nexus.Domain.Enums;
 namespace Nexus.Domain.Entities.SoftSkills;
 
 /// <summary>
-/// A national intake (cl.6 খ: at most 2 a year). Training runs at each taking part university as a <see cref="SoftSkillUniversityGroup"/>.
+/// A national intake, or one institution's own batch when <see cref="InstitutionId"/> is set.
+/// Training runs at each taking part university as a <see cref="SoftSkillUniversityGroup"/>.
 /// </summary>
 public class SoftSkillBatch : Entity<long>
 {
@@ -22,7 +23,17 @@ public class SoftSkillBatch : Entity<long>
     public DateOnly EndDate { get; set; }
     public string? Note { get; set; }
 
-    /// <summary>cl.6 (গ): the Commission's reason for going over the batches-per-year limit.</summary>
+    /// <summary>What a trainee of this batch earns for each month passed, in BDT (cl.10). Set by whoever opens the batch.</summary>
+    public required decimal MonthlyStipend { get; set; }
+
+    /// <summary>
+    /// The institution that opened this batch for its own students; null for a national batch made by the Commission.
+    /// Such a batch has exactly one university group, the institution's own.
+    /// </summary>
+    public long? InstitutionId { get; set; }
+    public University? Institution { get; set; }
+
+    /// <summary>The reason recorded while a year could have only so many batches (cl.6). Not set on new batches.</summary>
     public string? OverrideReason { get; set; }
     public long? OverrideById { get; set; }
     public DateTime? OverrideAt { get; set; }
@@ -48,7 +59,7 @@ public class SoftSkillUniversityGroup : Entity<long>
 
     public int Capacity { get; set; }
 
-    /// <summary>cl.6 (গ): the reason for a capacity above the policy's seats per university.</summary>
+    /// <summary>The reason recorded while seats had a limit (cl.6). Not set on new groups.</summary>
     public string? OverrideReason { get; set; }
 
     /// <summary>cl.12 (গ): an approved trainer of the same university.</summary>

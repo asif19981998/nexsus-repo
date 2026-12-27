@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { renderClauses } from "./clauseText";
+import { PickerPopover } from "./PickerPopover";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FULL = [
@@ -45,11 +46,13 @@ export function MonthInput({
   const [open, setOpen] = useState(false);
   const [year, setYear] = useState(selected?.year ?? now.getFullYear());
   const ref = useRef(null);
+  const buttonRef = useRef(null);
+  const popoverRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
     const onDoc = (e) => {
-      if (!ref.current?.contains(e.target)) setOpen(false);
+      if (!ref.current?.contains(e.target) && !popoverRef.current?.contains(e.target)) setOpen(false);
     };
     const onKey = (e) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", onDoc);
@@ -82,6 +85,7 @@ export function MonthInput({
         </label>
       ) : null}
       <button
+        ref={buttonRef}
         id={inputId}
         type="button"
         disabled={disabled}
@@ -104,11 +108,7 @@ export function MonthInput({
       </button>
 
       {open ? (
-        <div
-          role="dialog"
-          aria-label={label || "Choose month"}
-          className="motion-pop absolute z-50 mt-2 w-[272px] rounded-xl border border-[#d5e3df] bg-cream p-3 shadow-xl dark:border-nexus-700 dark:bg-nexus-900"
-        >
+        <PickerPopover anchorRef={buttonRef} popoverRef={popoverRef} label={label || "Choose month"} className="w-[272px]">
           <div className="mb-3 flex items-center justify-between">
             <button type="button" aria-label="Previous year" className={arrow} disabled={!canPrev} onClick={() => setYear(year - 1)}>
               <ChevronLeft className="h-4 w-4" />
@@ -149,7 +149,7 @@ export function MonthInput({
               </button>
             </div>
           ) : null}
-        </div>
+        </PickerPopover>
       ) : null}
       {hint && !error ? (
         <p id={`${inputId}-hint`} className="text-xs text-secondary">

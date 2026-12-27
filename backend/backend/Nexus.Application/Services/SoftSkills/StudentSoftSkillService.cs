@@ -6,6 +6,8 @@ using Nexus.Application.Rules;
 using Nexus.Application.Security;
 using Nexus.Application.Services.Common;
 using Nexus.Application.Services.Documents;
+using Nexus.Application.Services.Institutions;
+using Nexus.Application.Services.Internships;
 using Nexus.BuildingBlocks.Exceptions;
 using Nexus.Domain.Entities.Documents;
 using Nexus.Domain.Entities.SoftSkills;
@@ -13,28 +15,31 @@ using Nexus.Domain.Enums;
 
 namespace Nexus.Application.Services.SoftSkills;
 
-/// <summary>Everything a student does for themself in the Soft Skill programme. Always acts on the caller's latest application.</summary>
+/// <summary>
+/// Everything a student does for themself in the Soft Skill programme, on their latest application. With a <c>studentId</c>
+/// the caller is an institution account doing it for one of its own students, under the same rules.
+/// </summary>
 public interface IStudentSoftSkillService
 {
-    Task<SoftSkillEligibilityDto> GetEligibilityAsync();
+    Task<SoftSkillEligibilityDto> GetEligibilityAsync(long? studentId = null);
 
-    /// <summary>Batches open for applications, with the caller's university's university group when it takes part.</summary>
-    Task<List<OpenBatchDto>> ListOpenBatchesAsync();
+    /// <summary>Batches open for applications, with the student's university's university group when it takes part.</summary>
+    Task<List<OpenBatchDto>> ListOpenBatchesAsync(long? studentId = null);
 
-    Task<MySoftSkillDto?> GetMineAsync();
-    Task<MySoftSkillDto> ApplyAsync(SoftSkillApplyRequest request);
-    Task<MySoftSkillDto> WithdrawAsync();
-    Task<MySoftSkillDto> RequestLeaveAsync(SoftSkillLeaveRequest request);
-    Task<MySoftSkillDto> SubmitReportAsync(LearningReportRequest request);
+    Task<MySoftSkillDto?> GetMineAsync(long? studentId = null);
+    Task<MySoftSkillDto> ApplyAsync(SoftSkillApplyRequest request, long? studentId = null);
+    Task<MySoftSkillDto> WithdrawAsync(long? studentId = null);
+    Task<MySoftSkillDto> RequestLeaveAsync(SoftSkillLeaveRequest request, long? studentId = null);
+    Task<MySoftSkillDto> SubmitReportAsync(LearningReportRequest request, long? studentId = null);
 }
 
 public sealed class StudentSoftSkillService(
-    IUnitOfWork uow, ISoftSkillSetupService setup, ICurrentUserService me, IClock clock, IAuditService audit,
+    IUnitOfWork uow, ISoftSkillSetupService setup, ICurrentUserService me, IStudentActorResolver actors, IClock clock, 
     INotificationService notify, SoftSkillWorkflow workflow, IRequirementService requirements) : IStudentSoftSkillService
 {
-    public async Task<SoftSkillEligibilityDto> GetEligibilityAsync()
+    public async Task<SoftSkillEligibilityDto> GetEligibilityAsync(long? studentId = null)
     {
-        var userId = me.RequireUserId();
+        var userId = (await actors.ForAsync(studentId)).Id;
         var (academic, university) = await AcademicAsync(userId);
         var statuses = await uow.SoftSkillApplications.GetStatusesForStudentAsync(userId);
         var policy = (await setup.GetSnapshotAsync()).Policy;
@@ -43,33 +48,36 @@ public sealed class StudentSoftSkillService(
         return new SoftSkillEligibilityDto(r.Eligible && docs.Met, r.Basis, [.. r.Rules, docs], university);
     }
 
-    public async Task<List<OpenBatchDto>> ListOpenBatchesAsync()
+    public async Task<List<OpenBatchDto>> ListOpenBatchesAsync(long? studentId = null)
     {
-        var userId = me.RequireUserId();
+        var userId = (await actors.ForAsync(studentId)).Id;
         var (academic, _) = await AcademicAsync(userId);
         var today = clock.Today;
         var batches = await uow.SoftSkillBatches.ListAsync();
         var taken = await uow.SoftSkillBatches.TakenSeatsByUniversityGroupAsync();
         return batches
             .Where(b => b.Status == BatchStatus.ApplicationsOpen && today <= b.ApplyTo)
+            // An institution's own batch is only for its own students.
+            .Where(b => b.InstitutionId is null || b.InstitutionId == academic?.UniversityId)
             .Select(b =>
             {
                 var c = academic?.UniversityId is { } uid ? b.UniversityGroups.FirstOrDefault(x => x.UniversityId == uid) : null;
-                return new OpenBatchDto(b.Id, b.Code, b.Name, b.ApplyFrom, b.ApplyTo, b.StartDate, b.EndDate,
-                    c?.Id, c?.University.Name, c is null ? null : Math.Max(0, c.Capacity - taken.GetValueOrDefault(c.Id)), c?.Venue);
+                return new OpenBatchDto(b.Id, b.Code, b.Name, b.ApplyFrom, b.ApplyTo, b.StartDate, b.EndDate, b.MonthlyStipend,
+                    c?.Id, c?.University.Name, c is null ? null : Math.Max(0, c.Capacity - taken.GetValueOrDefault(c.Id)), c?.Capacity, c?.Venue);
             })
             .ToList();
     }
 
-    public async Task<MySoftSkillDto?> GetMineAsync()
+    public async Task<MySoftSkillDto?> GetMineAsync(long? studentId = null)
     {
-        var app = await uow.SoftSkillApplications.GetLatestForStudentAsync(me.RequireUserId());
+        var app = await uow.SoftSkillApplications.GetLatestForStudentAsync((await actors.ForAsync(studentId)).Id);
         return app is null ? null : await DetailAsync(app);
     }
 
-    public async Task<MySoftSkillDto> ApplyAsync(SoftSkillApplyRequest r)
+    public async Task<MySoftSkillDto> ApplyAsync(SoftSkillApplyRequest r, long? studentId = null)
     {
-        var userId = me.RequireUserId();
+        var student = await actors.ForAsync(studentId);
+        var userId = student.Id;
         var policy = (await setup.GetSnapshotAsync()).Policy;
         var batch = await uow.SoftSkillBatches.GetWithUniversityGroupsAsync(r.BatchId) ?? throw new NotFoundException("Batch", r.BatchId);
         var today = clock.Today;
@@ -91,7 +99,7 @@ public sealed class StudentSoftSkillService(
             ?? throw new BadRequestException($"{academic!.University} does not take part in this batch.");
 
         var checklist = await requirements.GetChecklistAsync(Modules.SoftSkill, userId);
-        if (!checklist.Ready) throw new BadRequestException($"Upload these documents in My documents first: {string.Join(", ", checklist.Missing)}.");
+        if (!checklist.Ready) throw new BadRequestException($"These documents must be uploaded and verified first: {string.Join(", ", checklist.Missing)}.");
 
         var statement = r.Statement?.Trim() ?? "";
         if (statement.Length < policy.MinStatementLength)
@@ -109,39 +117,36 @@ public sealed class StudentSoftSkillService(
             Statement = statement,
             Basis = elig.Basis,
         };
-        app.History.Add(new SoftSkillApplicationHistory { Status = ApplicationStatus.Submitted, At = clock.UtcNow, ById = userId, ByName = me.FullName, Note = "Application submitted" });
+        app.History.Add(new SoftSkillApplicationHistory { Status = ApplicationStatus.Submitted, At = clock.UtcNow, ById = me.UserId, ByName = me.FullName, Note = student.Note("Application submitted") });
         await uow.SoftSkillApplications.AddAsync(app);
         await uow.SaveChangesAsync();
 
         // The library's versions now go with the application; later uploads do not change what was sent.
-        var attached = checklist.Rows.Where(x => x.Document is not null).Select(x => x.Document!).ToList();
-        foreach (var d in attached)
-            await uow.Documents.AttachAsync(new ApplicationDocument { Module = Modules.SoftSkill, ApplicationId = app.Id, UserDocumentId = d.Id });
-        var codes = string.Join(",", attached.Select(d => d.TypeCode));
-        app.Documents = codes.Length <= 200 ? codes : codes[..200];
+        await AttachDocumentsAsync(uow, app, checklist);
 
-        await audit.LogAsync("softskill.application.submit", "SoftSkillApplication", app.Id, $"{me.FullName} applied to {batch.Code} at {universityGroup.University.Name}");
-        await notify.NotifyHoldersAsync(Permissions.SoftSkill.ApplicationScreen, "New Soft Skill application",
-            $"{me.FullName} ({universityGroup.University.Name}) applied to {batch.Name}.", Links.SoftSkillApplication(app.Id));
-        await notify.NotifyAsync(userId, "Application received", $"Your application to {batch.Name} is submitted.", Links.SoftSkillStudent);
+        await notify.NotifyHoldersAsync(Permissions.SoftSkill.ApplicationScreen, batch.InstitutionId, "New Soft Skill application",
+            student.Note($"{student.Name} ({universityGroup.University.Name}) applied to {batch.Name}") + ".", Links.SoftSkillApplication(app.Id));
+        await notify.NotifyAsync(userId, "Application received", student.Note($"Your application to {batch.Name} is submitted") + ".", Links.SoftSkillStudent);
         await uow.SaveChangesAsync();
-        return await DetailAsync(await MyLatestAsync());
+        return await DetailAsync(await LatestAsync(student));
     }
 
-    public async Task<MySoftSkillDto> WithdrawAsync()
+    public async Task<MySoftSkillDto> WithdrawAsync(long? studentId = null)
     {
-        var app = await MyLatestAsync();
+        var student = await actors.ForAsync(studentId);
+        var app = await LatestAsync(student);
         if (!SoftSkillRules.WithdrawableStatuses.Contains(app.Status)) throw new BadRequestException("This application can no longer be withdrawn.");
-        workflow.SetStatus(app, ApplicationStatus.Withdrawn, "Withdrawn by applicant");
-        await audit.LogAsync("softskill.application.withdraw", "SoftSkillApplication", app.Id, "Withdrawn by applicant");
+        workflow.SetStatus(app, ApplicationStatus.Withdrawn, StudentInternshipService.WithdrawnNote(student));
+        await actors.TellStudentAsync(student, $"withdrew your application to {app.Batch.Name}.", Links.SoftSkillStudent);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
 
-    public async Task<MySoftSkillDto> RequestLeaveAsync(SoftSkillLeaveRequest r)
+    public async Task<MySoftSkillDto> RequestLeaveAsync(SoftSkillLeaveRequest r, long? studentId = null)
     {
-        var (app, trainee) = await MyActiveTraineeAsync();
-        var session = trainee.UniversityGroup.Sessions.FirstOrDefault(s => s.Id == r.SessionId) ?? throw new BadRequestException("Choose one of your university group's sessions.");
+        var student = await actors.ForAsync(studentId);
+        var (app, trainee) = await ActiveTraineeAsync(student);
+        var session = trainee.UniversityGroup.Sessions.FirstOrDefault(s => s.Id == r.SessionId) ?? throw new BadRequestException("Choose one of the university group's sessions.");
         if (session.Status != SessionStatus.Scheduled) throw new BadRequestException("Leave can be asked only for a session that has not been held.");
         if (session.Date < clock.Today) throw new BadRequestException("That session is in the past.");
         if (!Enum.TryParse<LeaveReasonType>(r.ReasonType, true, out var type) || !Enum.IsDefined(type))
@@ -149,19 +154,20 @@ public sealed class StudentSoftSkillService(
         var reason = r.Reason?.Trim() ?? "";
         if (reason.Length < 5) throw new BadRequestException("Explain the reason (cl.11 ছ).");
         if (reason.Length > SoftSkillAttendance.MaxReasonLength) throw new BadRequestException($"The reason can have at most {SoftSkillAttendance.MaxReasonLength} characters.");
-        if (trainee.Attendance.Any(a => a.SessionId == session.Id)) throw new BadRequestException("You already have a record for that session.");
+        if (trainee.Attendance.Any(a => a.SessionId == session.Id)) throw new BadRequestException("There is already a record for that session.");
 
         trainee.Attendance.Add(new SoftSkillAttendance { SessionId = session.Id, Status = AttendanceStatus.LeaveRequested, ReasonType = type, Reason = reason });
-        await audit.LogAsync("softskill.leave.request", "SoftSkillTrainee", trainee.Id, $"Session {session.Id} on {session.Date:yyyy-MM-dd}: {type}, {reason}");
+        await actors.TellStudentAsync(student, $"asked for leave for you on {session.Date:dd MMM yyyy}.", Links.SoftSkillStudent);
         if (trainee.UniversityGroup.CoordinatorId is { } coordinator)
-            await notify.NotifyAsync(coordinator, "Soft Skill leave request", $"{me.FullName} asked for leave on {session.Date:dd MMM yyyy}.", Links.SoftSkillUniversityGroup(trainee.UniversityGroupId, "leave"));
+            await notify.NotifyAsync(coordinator, "Soft Skill leave request", student.Note($"{student.Name} asked for leave on {session.Date:dd MMM yyyy}") + ".", Links.SoftSkillUniversityGroup(trainee.UniversityGroupId, "leave"));
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
 
-    public async Task<MySoftSkillDto> SubmitReportAsync(LearningReportRequest r)
+    public async Task<MySoftSkillDto> SubmitReportAsync(LearningReportRequest r, long? studentId = null)
     {
-        var app = await MyLatestAsync();
+        var student = await actors.ForAsync(studentId);
+        var app = await LatestAsync(student);
         if (app.Trainee is null || app.Status is not (ApplicationStatus.Active or ApplicationStatus.Completed))
             throw new BadRequestException("Only a trainee in training can submit the learning report.");
         var trainee = await uow.SoftSkillTrainees.GetDetailAsync(app.Trainee.Id) ?? throw new NotFoundException("Trainee", app.Trainee.Id);
@@ -174,7 +180,7 @@ public sealed class StudentSoftSkillService(
         var text = r.Text?.Trim() ?? "";
         if (text.Length < policy.MinReportLength) throw new BadRequestException($"Write at least {policy.MinReportLength} characters.");
         if (text.Length > SoftSkillLearningReport.MaxTextLength) throw new BadRequestException($"At most {SoftSkillLearningReport.MaxTextLength} characters.");
-        if (trainee.Report?.Status == ReportStatus.Accepted) throw new BadRequestException("Your report is already accepted.");
+        if (trainee.Report?.Status == ReportStatus.Accepted) throw new BadRequestException("The report is already accepted.");
 
         if (trainee.Report is null)
         {
@@ -188,19 +194,29 @@ public sealed class StudentSoftSkillService(
             trainee.Report.SubmittedAt = clock.UtcNow;
             trainee.Report.Status = ReportStatus.Submitted;
         }
-        await audit.LogAsync("softskill.report.submit", "SoftSkillTrainee", trainee.Id, $"{type}: {title}");
+        await actors.TellStudentAsync(student, $"submitted your {(type == LearningReportType.MiniProject ? "small project" : "learning report")}.", Links.SoftSkillStudent);
         if (trainee.UniversityGroup.CoordinatorId is { } coordinator)
-            await notify.NotifyAsync(coordinator, "Learning report submitted", $"{me.FullName}'s {(type == LearningReportType.MiniProject ? "small project" : "learning report")} awaits review.", Links.SoftSkillUniversityGroup(trainee.UniversityGroupId, "trainees"));
+            await notify.NotifyAsync(coordinator, "Learning report submitted", student.Note($"{student.Name}'s {(type == LearningReportType.MiniProject ? "small project" : "learning report")} is submitted") + ". It awaits review.", Links.SoftSkillUniversityGroup(trainee.UniversityGroupId, "trainees"));
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
 
     // ---------- helpers ----------
 
+    /// <summary>Attaches the checklist's documents to a saved application.</summary>
+    internal static async Task AttachDocumentsAsync(IUnitOfWork uow, SoftSkillApplication app, ModuleChecklistDto checklist)
+    {
+        var attached = checklist.Rows.Where(x => x.Document is not null).Select(x => x.Document!).ToList();
+        foreach (var d in attached)
+            await uow.Documents.AttachAsync(new ApplicationDocument { Module = Modules.SoftSkill, ApplicationId = app.Id, UserDocumentId = d.Id });
+        var codes = string.Join(",", attached.Select(d => d.TypeCode));
+        app.Documents = codes.Length <= 200 ? codes : codes[..200];
+    }
+
     /// <summary>The checklist as one eligibility row, so the programme page shows it with the cl.7 conditions.</summary>
     private static EligibilityRule DocumentsRule(ModuleChecklistDto c) =>
-        new("documents", "Nexus rule", "Required documents uploaded", c.Ready,
-            c.Ready ? "Every required document is in My documents." : $"Missing: {string.Join(", ", c.Missing)}.", null);
+        new("documents", "Nexus rule", "Required documents verified", c.Ready,
+            c.Ready ? "Every required document is uploaded and verified." : $"Missing: {string.Join(", ", c.Missing)}.", null);
 
     private async Task<(SoftSkillAcademic? Academic, UniversityDto? University)> AcademicAsync(long userId)
     {
@@ -212,13 +228,13 @@ public sealed class StudentSoftSkillService(
         return (academic, u is null ? null : SoftSkillMapper.University(u));
     }
 
-    private async Task<SoftSkillApplication> MyLatestAsync() =>
-        await uow.SoftSkillApplications.GetLatestForStudentAsync(me.RequireUserId()) ?? throw new NotFoundException("You have no Soft Skill application.");
+    private async Task<SoftSkillApplication> LatestAsync(StudentActor student) =>
+        await uow.SoftSkillApplications.GetLatestForStudentAsync(student.Id) ?? throw new NotFoundException("There is no Soft Skill application.");
 
-    private async Task<(SoftSkillApplication App, SoftSkillTrainee Trainee)> MyActiveTraineeAsync()
+    private async Task<(SoftSkillApplication App, SoftSkillTrainee Trainee)> ActiveTraineeAsync(StudentActor student)
     {
-        var app = await MyLatestAsync();
-        if (app.Trainee is null || app.Status != ApplicationStatus.Active) throw new BadRequestException("You are not in a running training.");
+        var app = await LatestAsync(student);
+        if (app.Trainee is null || app.Status != ApplicationStatus.Active) throw new BadRequestException("The student is not in a running training.");
         var trainee = await uow.SoftSkillTrainees.GetDetailAsync(app.Trainee.Id) ?? throw new NotFoundException("Trainee", app.Trainee.Id);
         return (app, trainee);
     }

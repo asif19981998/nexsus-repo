@@ -77,7 +77,7 @@ public sealed record BillView(
     string Status, bool IsLast, string? WithheldReason,
     string? Report, DateTime? SubmittedAt,
     int? Score, string? EvaluationNote, string? EvaluatedBy, DateTime? EvaluatedAt,
-    DateTime? PaidAt, string? PaidBy, string? SlipNumber, PaymentInfo? Payment = null);
+    DateTime? PaidAt, string? PaidBy, string? SlipNumber, PaymentInfo? Payment = null, ApprovalInfo? Approval = null);
 
 /// <summary>Monthly allowance statuses, in the order a month moves through them (cl.10).</summary>
 public static class BillStatus
@@ -86,13 +86,14 @@ public static class BillStatus
     public const string ReportDue = "Report due";
     public const string AwaitingEvaluation = "Awaiting evaluation";
     public const string Withheld = "Withheld";
+    public const string AwaitingApproval = "Awaiting approval";
     public const string ReadyToPay = "Ready to pay";
     public const string Paid = "Paid";
 }
 
 public sealed record OutcomeView(bool Ready, bool Certifiable, string? Grade, int? Total, IReadOnlyList<string> Reasons, AttendanceSummary Attendance);
 
-public sealed record BatchCheck(IReadOnlyList<string> Errors, IReadOnlyList<string> NeedsOverride, int? Year);
+public sealed record BatchCheck(IReadOnlyList<string> Errors, int? Year);
 
 /// <summary>
 /// The UGC Internship Policy as pure functions: no database, no clock. Ported from the prototype's
@@ -112,6 +113,10 @@ public static partial class InternshipRules
 
     public static readonly ApplicationStatus[] InternStatuses =
         [ApplicationStatus.Active, ApplicationStatus.Completed, ApplicationStatus.Certified, ApplicationStatus.NotCertified, ApplicationStatus.Terminated];
+
+    /// <summary>Applied and not decided yet: no seat.</summary>
+    public static readonly ApplicationStatus[] PendingStatuses =
+        [ApplicationStatus.Submitted, ApplicationStatus.Shortlisted, ApplicationStatus.Waitlisted];
 
     public static readonly ApplicationStatus[] WithdrawableStatuses =
         [ApplicationStatus.Submitted, ApplicationStatus.Shortlisted, ApplicationStatus.Waitlisted, ApplicationStatus.Selected];
@@ -206,15 +211,17 @@ public static partial class InternshipRules
         return new EligibilityResult(eligible, basis, rules);
     }
 
-    // ---------- batches (cl.6, cl.8) ----------
+    // ---------- batches (cl.8) ----------
 
-    public sealed record BatchDraft(string? Name, int? Capacity, int? DurationMonths, DateOnly? ApplyFrom, DateOnly? ApplyTo, DateOnly? StartDate);
+    public sealed record BatchDraft(string? Name, int? Capacity, int? DurationMonths, decimal? MonthlyAllowance, DateOnly? ApplyFrom, DateOnly? ApplyTo, DateOnly? StartDate);
 
-    /// <param name="batchesInYear">Non-cancelled batches already in the start date's year.</param>
-    public static BatchCheck ValidateNewBatch(BatchDraft d, Func<int, int> batchesInYear, InternshipPolicy policy)
+    /// <summary>Catches a mistyped amount; the policy itself sets no upper limit.</summary>
+    public const int MaxMonthlyAllowance = 1_000_000;
+
+    /// <summary>Whoever opens a batch chooses its seats and monthly allowance, and a year can have any number of batches; seats and batches have no limit.</summary>
+    public static BatchCheck ValidateNewBatch(BatchDraft d, InternshipPolicy policy)
     {
         var errors = new List<string>();
-        var needs = new List<string>();
         if (string.IsNullOrWhiteSpace(d.Name)) errors.Add("Batch name is required.");
         if (d.StartDate is null) errors.Add("Start date is required.");
         if (d.ApplyFrom is null || d.ApplyTo is null) errors.Add("Application window is required.");
@@ -222,16 +229,10 @@ public static partial class InternshipRules
         if (d.ApplyTo is not null && d.StartDate is not null && d.ApplyTo >= d.StartDate) errors.Add("Applications must close before the start date.");
         if (d.DurationMonths is null || d.DurationMonths < policy.MinMonths || d.DurationMonths > policy.MaxMonths)
             errors.Add($"Duration must be {policy.MinMonths}–{policy.MaxMonths} months (cl.8).");
-        if (d.Capacity is null || d.Capacity < 1) errors.Add("Capacity must be a whole number of at least 1.");
-        else if (d.Capacity > policy.BatchSize) needs.Add($"Capacity {d.Capacity} is above the {policy.BatchSize}-seat limit (cl.6 ক).");
-
-        int? year = d.StartDate?.Year;
-        if (year is { } y)
-        {
-            var inYear = batchesInYear(y);
-            if (inYear >= policy.MaxBatchesPerYear) needs.Add($"{y} already has {inYear} batches; the limit is {policy.MaxBatchesPerYear} (cl.6 খ).");
-        }
-        return new BatchCheck(errors, needs, year);
+        if (d.Capacity is null || d.Capacity < 1) errors.Add("Enter the number of seats, at least 1.");
+        if (d.MonthlyAllowance is not { } allowance || allowance < 1 || allowance > MaxMonthlyAllowance || allowance != decimal.Truncate(allowance))
+            errors.Add($"Enter the monthly allowance in whole taka, 1–{MaxMonthlyAllowance:N0}.");
+        return new BatchCheck(errors, d.StartDate?.Year);
     }
 
     // ---------- attendance (cl.11) ----------
@@ -311,22 +312,23 @@ public static partial class InternshipRules
 
     // ---------- allowance (cl.10, cl.11) ----------
 
+    /// <param name="monthlyAllowance">The batch's amount for a full month. A paid month keeps the amount it was paid at.</param>
     /// <remarks>Holidays are not working days, so they neither earn nor lose a day's allowance.</remarks>
-    public static List<BillView> MonthlyBills(Internship it, DateOnly today, PolicySnapshot p)
+    public static List<BillView> MonthlyBills(Internship it, decimal monthlyAllowance, DateOnly today, PolicySnapshot p)
     {
-        var policy = p.Policy;
         var calendar = p.Calendar;
         var byDate = it.Attendance.ToDictionary(a => a.Date);
         var records = it.Bills.ToDictionary(b => b.Month);
         var keys = MonthsInRange(it.StartDate, it.EndDate);
         var lastKey = keys[^1];
         var reportOk = it.Report?.Status == ReportStatus.Accepted;
-        var allowance = (double)policy.MonthlyAllowance;
 
         // Months appear one at a time: a month is listed once it has started.
         return keys.Where(key => Max(it.StartDate, MonthBounds(key).First) <= today).Select(key =>
         {
             var (first, last) = MonthBounds(key);
+            var record = records.GetValueOrDefault(key);
+            var allowance = (double)(record?.MonthlyAllowance ?? monthlyAllowance);
             var monthDays = WorkingDaysBetween(first, last, calendar).Count;
             var from = Max(it.StartDate, first);
             var to = Min(it.EndDate, last);
@@ -350,7 +352,6 @@ public static partial class InternshipRules
                 return new RegisterDay(d, s.Kind, s.Label, rec?.CheckIn, rec?.CheckOut, rec?.Reason);
             }).ToList();
 
-            var record = records.GetValueOrDefault(key);
             MonthlyScores? scores = record is { AttendanceScore: { } sa, ConductScore: { } sc, DisciplineScore: { } sd, WorkSkillScore: { } sw }
                 ? new MonthlyScores(sa, sc, sd, sw)
                 : null;
@@ -363,13 +364,13 @@ public static partial class InternshipRules
             var periodOver = to < today;
             var isLast = key == lastKey;
 
-            // Month ends → intern submits the month's report → mentor evaluates → paid with a slip.
+            // Month ends → intern submits the month's report → mentor evaluates → one account approves → another pays, with a slip.
             string status;
             if (record?.PaidAt is not null) status = BillStatus.Paid;
             else if (record is null) status = periodOver ? BillStatus.ReportDue : BillStatus.Accruing;
             else if (record.EvaluatedAt is null) status = BillStatus.AwaitingEvaluation;
             else if (isLast && !reportOk) status = BillStatus.Withheld;
-            else status = BillStatus.ReadyToPay;
+            else status = PayoutRules.IsApproved(record, net ?? 0) ? BillStatus.ReadyToPay : BillStatus.AwaitingApproval;
 
             return new BillView(key, periodDays.Count, deductDays, (int)Math.Round(dailyRate, MidpointRounding.AwayFromZero), gross, deduction, net,
                 new MonthAttendance(closed.Count, present, approved, unapproved), register, scores, status, isLast,
@@ -377,7 +378,8 @@ public static partial class InternshipRules
                 record?.Report, record?.SubmittedAt,
                 record?.Score, record?.EvaluationNote, record?.EvaluatedByName, record?.EvaluatedAt,
                 record?.PaidAt, record?.PaidByName, record?.SlipNumber,
-                PayoutRules.Info(record, PayoutRules.BillProofUrl(it.ApplicationId, key)));
+                PayoutRules.Info(record, PayoutRules.BillProofUrl(it.ApplicationId, key)),
+                status is BillStatus.ReadyToPay or BillStatus.Paid ? PayoutRules.Approval(record) : null);
         }).ToList();
     }
 

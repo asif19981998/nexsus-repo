@@ -23,7 +23,7 @@ public sealed class SetupService(IUnitOfWork uow, IClock clock) : ISetupService
         var p = s.Policy;
         var departments = await uow.Setup.GetDepartmentsAsync(activeOnly: true);
         return new SetupDto(
-            new PolicyDto(p.BatchSize, p.MaxBatchesPerYear, p.MinMonths, p.MaxMonths, p.MonthlyAllowance, p.MinAttendancePct,
+            new PolicyDto(p.MinMonths, p.MaxMonths, p.MonthlyAllowance, p.MinAttendancePct,
                 p.ReportWorkingDays, p.GraduateWindowMonths, p.MaxPreferredDepartments, p.MinStatementLength, p.MinReportLength,
                 p.MinRecommendationLength, InternshipEvaluation.MaxRecommendationLength, InternshipReport.MaxReviewNoteLength, p.EvaluationAfterReport,
                 AllowanceBill.MinReportLength, AllowanceBill.MaxReportLength, AllowanceBill.MaxEvaluationNoteLength),

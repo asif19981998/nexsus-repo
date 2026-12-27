@@ -28,13 +28,14 @@ public sealed record SoftSkillAttendanceSummary(
 /// <summary>One month's stipend (cl.10), worked out from the assessment, the month's attendance and the finance record.</summary>
 public sealed record SoftSkillStipendView(
     int No, string Status, int Amount, string? Reason, decimal? Marks, int? MaxMarks, int MonthAttendancePct,
-    DateTime? PaidAt, string? PaidBy, string? SlipNumber, PaymentInfo? Payment = null);
+    DateTime? PaidAt, string? PaidBy, string? SlipNumber, PaymentInfo? Payment = null, ApprovalInfo? Approval = null);
 
 public static class StipendStatus
 {
     public const string AwaitingAssessment = "Awaiting assessment";
     public const string NotEligible = "Not eligible";
     public const string Withheld = "Withheld";
+    public const string AwaitingApproval = "Awaiting approval";
     public const string ReadyToPay = "Ready to pay";
     public const string Paid = "Paid";
 }
@@ -46,7 +47,7 @@ public static class StipendStatus
 public sealed record SoftSkillOutcome(
     bool Ready, bool Certifiable, string? Grade, decimal? Average, IReadOnlyList<string> Pending, IReadOnlyList<string> Reasons);
 
-public sealed record SoftSkillBatchCheck(IReadOnlyList<string> Errors, IReadOnlyList<string> NeedsOverride, int? Year, DateOnly? EndDate);
+public sealed record SoftSkillBatchCheck(IReadOnlyList<string> Errors, int? Year, DateOnly? EndDate);
 
 /// <summary>
 /// The UGC Soft Skill Training Policy as pure functions: no database, no clock. Clause references are to the Bengali policy.
@@ -107,29 +108,27 @@ public static class SoftSkillRules
         return new EligibilityResult(eligible, basis, rules);
     }
 
-    // ---------- batches (cl.6, cl.8) ----------
+    // ---------- batches (cl.8) ----------
 
-    public sealed record BatchDraft(string? Name, DateOnly? ApplyFrom, DateOnly? ApplyTo, DateOnly? StartDate);
+    public sealed record BatchDraft(string? Name, decimal? MonthlyStipend, DateOnly? ApplyFrom, DateOnly? ApplyTo, DateOnly? StartDate);
 
-    /// <param name="batchesInYear">Non-cancelled batches already in the start date's year.</param>
-    public static SoftSkillBatchCheck ValidateNewBatch(BatchDraft d, Func<int, int> batchesInYear, SoftSkillPolicy policy)
+    /// <summary>Catches a mistyped amount; the policy itself sets no upper limit.</summary>
+    public const int MaxMonthlyStipend = 1_000_000;
+
+    /// <summary>Seats are chosen per university group and a year can have any number of batches.</summary>
+    public static SoftSkillBatchCheck ValidateNewBatch(BatchDraft d, SoftSkillPolicy policy)
     {
         var errors = new List<string>();
-        var needs = new List<string>();
         if (string.IsNullOrWhiteSpace(d.Name)) errors.Add("Batch name is required.");
         if (d.StartDate is null) errors.Add("Start date is required.");
         if (d.ApplyFrom is null || d.ApplyTo is null) errors.Add("Application window is required.");
         else if (d.ApplyFrom > d.ApplyTo) errors.Add("Application window ends before it starts.");
         if (d.ApplyTo is not null && d.StartDate is not null && d.ApplyTo >= d.StartDate) errors.Add("Applications must close before the start date.");
+        if (d.MonthlyStipend is not { } stipend || stipend < 1 || stipend > MaxMonthlyStipend || stipend != decimal.Truncate(stipend))
+            errors.Add($"Enter the monthly stipend in whole taka, 1–{MaxMonthlyStipend:N0}.");
 
-        int? year = d.StartDate?.Year;
-        if (year is { } y)
-        {
-            var inYear = batchesInYear(y);
-            if (inYear >= policy.MaxBatchesPerYear) needs.Add($"{y} already has {inYear} batches; the limit is {policy.MaxBatchesPerYear} (cl.6 খ).");
-        }
         DateOnly? end = d.StartDate is { } s ? InternshipRules.EndDateFor(s, policy.DurationMonths) : null;
-        return new SoftSkillBatchCheck(errors, needs, year, end);
+        return new SoftSkillBatchCheck(errors, d.StartDate?.Year, end);
     }
 
     // ---------- attendance (cl.11 চ, ছ) ----------
@@ -175,6 +174,7 @@ public static class SoftSkillRules
 
     // ---------- stipend (cl.10) ----------
 
+    /// <remarks>The amount is the batch's own. A paid month keeps what was paid.</remarks>
     public static List<SoftSkillStipendView> Stipends(SoftSkillTrainee t, SoftSkillUniversityGroup c, SoftSkillPolicy policy)
     {
         var list = new List<SoftSkillStipendView>();
@@ -184,12 +184,12 @@ public static class SoftSkillRules
             var a = c.Assessments.FirstOrDefault(x => x.No == no);
             var r = ResultFor(t, a);
             var monthPct = Attendance(t, MonthSessions(c, no), policy).Pct;
-            var amount = (int)policy.MonthlyStipend;
+            var amount = (int)c.Batch.MonthlyStipend;
 
             if (row?.PaidAt is not null)
             {
                 list.Add(new(no, StipendStatus.Paid, row.PaidAmount ?? amount, null, r?.Marks, a?.MaxMarks, monthPct, row.PaidAt, row.PaidByName, row.SlipNumber,
-                    PayoutRules.Info(row, PayoutRules.StipendProofUrl(t.Id, no))));
+                    PayoutRules.Info(row, PayoutRules.StipendProofUrl(t.Id, no)), PayoutRules.Approval(row)));
                 continue;
             }
             string status;
@@ -222,10 +222,11 @@ public static class SoftSkillRules
             }
             else
             {
-                status = StipendStatus.ReadyToPay;
+                status = PayoutRules.IsApproved(row, amount) ? StipendStatus.ReadyToPay : StipendStatus.AwaitingApproval;
             }
-            var shown = status is StipendStatus.ReadyToPay or StipendStatus.Withheld or StipendStatus.AwaitingAssessment ? amount : 0;
-            list.Add(new(no, status, shown, reason, r?.Marks, a?.MaxMarks, monthPct, null, null, null));
+            var shown = status is StipendStatus.ReadyToPay or StipendStatus.AwaitingApproval or StipendStatus.Withheld or StipendStatus.AwaitingAssessment ? amount : 0;
+            list.Add(new(no, status, shown, reason, r?.Marks, a?.MaxMarks, monthPct, null, null, null,
+                Approval: status == StipendStatus.ReadyToPay ? PayoutRules.Approval(row) : null));
         }
         return list;
     }

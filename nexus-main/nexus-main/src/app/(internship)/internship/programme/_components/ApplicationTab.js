@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Check, Info, XCircle } from "lucide-react";
 import { Badge, Button, ConfirmDialog, StatusBadge } from "@/components/ui";
-import { useAction, useSession } from "@/hooks/useApi";
+import { useSelf } from "@/components/domain/ActingStudent";
+import { useAction } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { P } from "@/lib/internshipPermissions";
 import { formatDate } from "@/lib/formatters";
@@ -44,6 +45,17 @@ const NEXT_HINT = {
   Certified: "Your certificate is issued. Open the My internship tab to view it.",
 };
 
+/** The same steps as the student's institution reads them. */
+const ACTING_HINT = {
+  Submitted: "The application is waiting to be screened.",
+  Shortlisted: "Waiting for the selection test result.",
+  Waitlisted: "All seats are filled. The student gets a seat if one opens.",
+  Selected: "The student is selected and waits for placement in a department.",
+  Active: "The internship is running. Open the Internship tab.",
+  Completed: "Submit the final report in the Internship tab.",
+  Certified: "The certificate is issued. Open the Internship tab to view it.",
+};
+
 const WITHDRAWABLE = ["Submitted", "Shortlisted", "Waitlisted", "Selected"];
 
 function Card({ title, aside, children, className = "" }) {
@@ -70,14 +82,14 @@ function Fact({ label, children }) {
 }
 
 export function ApplicationTab({ app, onChange }) {
-  const { can } = useSession();
+  const { can, path, say } = useSelf();
   const { run, busy } = useAction();
   const [confirm, setConfirm] = useState(false);
   const step = stepIndex(app);
   const ended = ["Rejected", "Withdrawn", "Terminated", "Not certified"].includes(app.status);
 
   const withdraw = async () => {
-    const next = await run(() => api.post("/internship/me/withdraw"), "Application withdrawn");
+    const next = await run(() => api.post(path("/internship/me/withdraw")), "Application withdrawn");
     setConfirm(false);
     if (next) onChange(next);
   };
@@ -135,7 +147,7 @@ export function ApplicationTab({ app, onChange }) {
             <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               {app.status === "Rejected" && `Not successful: ${app.rejectionReason || "no reason recorded"}.`}
-              {app.status === "Withdrawn" && "You withdrew this application. You can apply to a later batch."}
+              {app.status === "Withdrawn" && say("You withdrew this application. You can apply to a later batch.", "The application was withdrawn. The student can apply to a later batch.")}
               {app.status === "Terminated" && renderClauses(`Internship terminated: ${app.internship?.outcome?.reasons?.join(" ") || ""}`)}
               {app.status === "Not certified" && renderClauses(`No certificate: ${app.internship?.outcome?.reasons?.join(" ") || ""}`)}
             </span>
@@ -145,14 +157,14 @@ export function ApplicationTab({ app, onChange }) {
             <Info className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               <span className="font-semibold">Next: </span>
-              {NEXT_HINT[app.status]}
+              {say(NEXT_HINT, ACTING_HINT)[app.status]}
             </span>
           </p>
         )}
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-        <Card title="Your application">
+        <Card title={say("Your application", "Application")}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Fact label="Preferred departments">
               <span className="flex flex-wrap gap-1.5">
@@ -178,7 +190,7 @@ export function ApplicationTab({ app, onChange }) {
           ) : null}
           {WITHDRAWABLE.includes(app.status) && can(P.apply) ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-              <p className="text-xs text-secondary">Changed your mind? You can withdraw until you are placed.</p>
+              <p className="text-xs text-secondary">{say("Changed your mind? You can withdraw until you are placed.", "It can be withdrawn until the student is placed.")}</p>
               <Button variant="outline" onClick={() => setConfirm(true)}>
                 Withdraw application
               </Button>
@@ -205,8 +217,8 @@ export function ApplicationTab({ app, onChange }) {
       <ConfirmDialog
         open={confirm}
         onClose={() => setConfirm(false)}
-        title="Withdraw your application?"
-        description="You can apply to a later batch if one opens."
+        title={say("Withdraw your application?", "Withdraw the student's application?")}
+        description={say("You can apply to a later batch if one opens.", "The student is told. They can apply to a later batch if one opens.")}
         confirmLabel={busy ? "Withdrawing…" : "Withdraw"}
         danger
         onConfirm={withdraw}

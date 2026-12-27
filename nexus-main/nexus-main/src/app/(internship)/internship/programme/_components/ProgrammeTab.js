@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { CalendarRange, CircleCheck, CircleX, FileText, ImageIcon, Percent, Users, Wallet } from "lucide-react";
+import { CalendarRange, CircleCheck, CircleX, FileText, ImageIcon, Percent, Wallet } from "lucide-react";
 import { Badge, Button, Checkbox, EmptyState, Modal, Progress, RuleClause, StatCard, Textarea } from "@/components/ui";
 import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
-import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
+import { DocumentsLink, useSelf } from "@/components/domain/ActingStudent";
+import { useAction, useApiQuery } from "@/hooks/useApi";
 import { useOpenDocument } from "@/hooks/useOpenDocument";
 import { api } from "@/lib/api";
 import { P } from "@/lib/internshipPermissions";
@@ -59,9 +59,7 @@ function ApplyDocuments({ checklist, error }) {
         <h3 className="text-sm font-medium">
           Documents sent with this application <ClauseInfo scheme="internship" clause="cl.7" />
         </h3>
-        <Link href="/account/documents" className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">
-          Manage in My documents
-        </Link>
+        <DocumentsLink className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">Manage in My documents</DocumentsLink>
       </div>
       <ul className="divide-y divide-[#d5e3df] rounded-xl border border-[#d5e3df] dark:divide-nexus-700 dark:border-nexus-700">
         {rows.map((r) => {
@@ -73,11 +71,9 @@ function ApplyDocuments({ checklist, error }) {
                 <CircleX className="h-4 w-4 shrink-0 text-danger" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{name}</p>
-                  <p className="text-xs text-danger">Missing. Upload it in My documents before you apply.</p>
+                  <p className="text-xs text-danger">Missing. Upload it before applying.</p>
                 </div>
-                <Link href="/account/documents" className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">
-                  Upload
-                </Link>
+                <DocumentsLink className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">Upload</DocumentsLink>
               </li>
             );
           const Icon = doc.contentType?.startsWith("image/") ? ImageIcon : FileText;
@@ -116,17 +112,22 @@ function ApplyDocuments({ checklist, error }) {
 export function ProgrammeTab({ myApp, onApplied }) {
   const setup = useSetup();
   const policy = setup.policy;
-  const { can } = useSession();
-  const elig = useApiQuery("/internship/me/eligibility");
-  const batches = useApiQuery("/internship/me/open-batches");
+  const { can, path, say } = useSelf();
+  const elig = useApiQuery(path("/internship/me/eligibility"));
+  const batches = useApiQuery(path("/internship/me/open-batches"));
   const { run, busy } = useAction();
   const [batch, setBatch] = useState(null);
   const [statement, setStatement] = useState("");
   const [prefs, setPrefs] = useState([]);
   const [error, setError] = useState("");
   // Fetched when the apply form opens, so it reflects uploads made since the page loaded.
-  const reqs = useApiQuery(batch ? "/me/requirements" : null);
+  const reqs = useApiQuery(batch ? path("/me/requirements") : null);
   const checklist = reqs.data?.find((m) => m.module === "internship") || (reqs.data ? { rows: [], ready: true, missing: [] } : null);
+
+  // Each batch sets its own amount: show the range over the open ones.
+  const amounts = (batches.data || []).map((b) => b.monthlyAllowance);
+  const [low, high] = [Math.min(...amounts), Math.max(...amounts)];
+  const allowance = !amounts.length ? "—" : low === high ? formatCurrency(low) : `${formatCurrency(low)} – ${formatCurrency(high)}`;
 
   const eligible = Boolean(elig.data?.eligible);
   const blockedByLive = myApp && !["Rejected", "Withdrawn"].includes(myApp.status);
@@ -136,7 +137,7 @@ export function ProgrammeTab({ myApp, onApplied }) {
   const submit = async () => {
     setError("");
     try {
-      const next = await run(() => api.post("/internship/me/apply", { batchId: batch.id, statement, preferredDepartmentIds: prefs }), "Application submitted", {
+      const next = await run(() => api.post(path("/internship/me/apply"), { batchId: batch.id, statement, preferredDepartmentIds: prefs }), "Application submitted", {
         silentError: true,
       });
       setBatch(null);
@@ -152,11 +153,11 @@ export function ProgrammeTab({ myApp, onApplied }) {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Monthly allowance"
-          value={formatCurrency(policy.monthlyAllowance)}
-          hint="Excluding VAT and tax"
+          value={allowance}
+          hint="Set for each batch, excluding VAT and tax"
           icon={<Wallet className="h-5 w-5" />}
           tone="teal"
         />
@@ -169,7 +170,6 @@ export function ProgrammeTab({ myApp, onApplied }) {
           icon={<CalendarRange className="h-5 w-5" />}
           tone="blue"
         />
-        <StatCard label="Seats per batch" value={policy.batchSize} hint="Selected by test" clause="cl.9" clauseScheme="internship" icon={<Users className="h-5 w-5" />} tone="violet" />
         <StatCard
           label="Attendance needed"
           value={`${policy.minAttendancePct}%`}
@@ -195,7 +195,7 @@ export function ProgrammeTab({ myApp, onApplied }) {
                             {b.name} <span className="text-xs font-normal text-secondary">{b.code}</span>
                           </p>
                           <p className="text-secondary">
-                            Starts {formatDate(b.startDate)} · {b.durationMonths} months
+                            Starts {formatDate(b.startDate)} · {b.durationMonths} months · {formatCurrency(b.monthlyAllowance)}/month
                           </p>
                         </div>
                         {can(P.apply) ? (
@@ -229,7 +229,7 @@ export function ProgrammeTab({ myApp, onApplied }) {
                     </div>
                   );
                 })}
-                {can(P.apply) && !eligible && elig.data ? <p className="text-xs text-danger">You can apply once every eligibility condition is met.</p> : null}
+                {can(P.apply) && !eligible && elig.data ? <p className="text-xs text-danger">{say("You can apply", "The student can apply")} once every eligibility condition is met.</p> : null}
               </div>
             ) : batches.data ? (
               <EmptyState title="No batch is open right now" description="UGC announces each batch with an application window. Check back later." />
@@ -258,8 +258,8 @@ export function ProgrammeTab({ myApp, onApplied }) {
         </div>
 
         <Card
-          title={<>Your eligibility <ClauseInfo scheme="internship" clause="cl.7" note="Who may apply: each rule below is one condition of this clause." /></>}
-          description="Checked against the policy and your profile."
+          title={<>{say("Your eligibility", "Eligibility")} <ClauseInfo scheme="internship" clause="cl.7" note="Who may apply: each rule below is one condition of this clause." /></>}
+          description={say("Checked against the policy and your profile.", "Checked against the policy and the student's profile.")}
           aside={elig.data ? <Badge tone={eligible ? "green" : "red"}>{eligible ? "Eligible" : "Not eligible"}</Badge> : null}
           className="h-fit lg:sticky lg:top-24"
         >
@@ -280,20 +280,16 @@ export function ProgrammeTab({ myApp, onApplied }) {
                   </span>
                   <span className="block text-xs text-secondary">{renderClauses(r.detail)}</span>
                   {r.id === "documents" && !r.met ? (
-                    <Link href="/account/documents" className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">
-                      Upload in My documents →
-                    </Link>
+                    <DocumentsLink className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">Upload in My documents →</DocumentsLink>
                   ) : null}
                 </span>
               </li>
             ))}
           </ul>
           <p className="text-xs text-secondary">
-            You need <strong>one</strong> of the two academic conditions, plus every other row.{" "}
+            {say("You need", "The student needs")} <strong>one</strong> of the two academic conditions, plus every other row.{" "}
             {can(P.apply) ? (
-              <Link href="/account/profile" className="font-medium text-nexus-700 hover:underline dark:text-nexus-300">
-                Update your academic details
-              </Link>
+              <DocumentsLink href="/account/profile">Update your academic details</DocumentsLink>
             ) : (
               "Your academic details are kept by the UGC administrator."
             )}

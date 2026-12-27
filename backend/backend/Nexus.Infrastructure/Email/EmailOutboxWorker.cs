@@ -57,8 +57,7 @@ public sealed class EmailOutboxWorker(
         var warned = false;
         while (!ct.IsCancellationRequested)
         {
-            var o = options.CurrentValue;
-            if (o.Enabled && !string.IsNullOrWhiteSpace(o.Smtp.Host))
+            if (options.CurrentValue.CanSend)
             {
                 try { await SendDueAsync(ct); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }

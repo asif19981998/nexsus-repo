@@ -7,6 +7,7 @@ import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { useOpenDocument } from "@/hooks/useOpenDocument";
 import { api } from "@/lib/api";
 import { fileSizeLabel, formatDate } from "@/lib/formatters";
+import { P } from "@/lib/internshipPermissions";
 
 const CATEGORIES = ["Identity", "Academic", "Career", "Other"];
 const STATUS = {
@@ -16,11 +17,11 @@ const STATUS = {
 };
 
 /**
- * A user's document library, for the administrator: open each file, verify it, or send it back with a reason.
+ * A user's document library, for a reviewer: open each file, verify it, or send it back with a reason.
  * Verifying an identity document (NID, birth registration, passport) also marks the student's identity verified.
  */
-export function UserDocumentsModal({ user, manage, onClose, onChanged }) {
-  const { user: me } = useSession();
+export function UserDocumentsModal({ user, onClose, onChanged }) {
+  const { user: me, can } = useSession();
   const docs = useApiQuery(`/users/${user.id}/documents`);
   const detail = useApiQuery(`/users/${user.id}`);
   const { run, busy } = useAction();
@@ -29,7 +30,7 @@ export function UserDocumentsModal({ user, manage, onClose, onChanged }) {
   const [note, setNote] = useState("");
 
   const own = me?.id === user.id;
-  const canReview = manage && !own;
+  const canReview = can(P.documentsReview) && !own;
   const identity = detail.data?.student ? detail.data.student.identityVerified : null;
 
   const refresh = () => {
@@ -65,7 +66,7 @@ export function UserDocumentsModal({ user, manage, onClose, onChanged }) {
             </span>
           </div>
         ) : null}
-        {own ? <p className="text-xs text-secondary">These are your own documents. Another administrator reviews them.</p> : null}
+        {own ? <p className="text-xs text-secondary">These are your own documents. Another person reviews them.</p> : null}
 
         {docs.error ? (
           <ErrorState title="Could not load the documents" description={docs.error.message} action={<Button onClick={docs.reload}>Try again</Button>} />
@@ -80,8 +81,6 @@ export function UserDocumentsModal({ user, manage, onClose, onChanged }) {
                 <h3 className="text-xs font-semibold tracking-[0.14em] text-nexus-500 uppercase">{category}</h3>
                 {rows.map((d) => {
                   const s = STATUS[d.status] || { tone: "slate", label: d.status };
-                  // A file routed to the student's institution is that institution's to verify.
-                  const reviewable = canReview && !d.reviewerInstitution;
                   return (
                     <div key={d.id} className="space-y-2 rounded-lg border border-[#d5e3df] p-3 dark:border-nexus-800">
                       <div className="flex flex-wrap items-center gap-3">
@@ -94,8 +93,9 @@ export function UserDocumentsModal({ user, manage, onClose, onChanged }) {
                           </p>
                           {d.reviewerInstitution ? (
                             <p className="text-xs text-secondary">
-                              {d.status === "Submitted" ? "Waiting for verification by " : "Verified through "}
+                              {d.status === "Submitted" ? "Waiting for verification by " : "Reviewed by "}
                               <span className="font-medium">{d.reviewerInstitution}</span>
+                              {canReview ? ". If you review it, the Commission takes it over." : null}
                             </p>
                           ) : null}
                           {d.reviewedAt ? (
@@ -109,12 +109,12 @@ export function UserDocumentsModal({ user, manage, onClose, onChanged }) {
                           <Button size="sm" variant="outline" disabled={viewer.busy} onClick={() => viewer.open(d)}>
                             View
                           </Button>
-                          {reviewable && d.status !== "Verified" ? (
+                          {canReview && d.status !== "Verified" ? (
                             <Button size="sm" disabled={busy} onClick={() => verify(d)}>
                               Verify
                             </Button>
                           ) : null}
-                          {reviewable && d.status !== "Rejected" ? (
+                          {canReview && d.status !== "Rejected" ? (
                             <Button
                               size="sm"
                               variant="ghost"

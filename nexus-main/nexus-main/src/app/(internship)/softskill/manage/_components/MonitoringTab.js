@@ -43,6 +43,7 @@ export function MonitoringTab({ setup }) {
         <DataTable
           emptyMessage={health.data ? "No university group to monitor." : "Loading…"}
           rows={health.data || []}
+          getRowKey={(h) => h.universityGroup.id}
           columns={[
             {
               key: "c",

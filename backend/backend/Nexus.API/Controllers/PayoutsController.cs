@@ -22,9 +22,9 @@ public class PayoutsController(IPayoutService payouts) : ControllerBase
     [HttpPut("api/v1/me/payout-account")]
     public async Task<ActionResult<MyPayoutDto>> SaveMine(PayoutAccountRequest request) => Ok(await payouts.SaveMineAsync(request));
 
-    /// <summary>A payee's account in full, shown to the payer before paying.</summary>
+    /// <summary>A payee's account in full, shown before approving or paying.</summary>
     [HttpGet("api/v1/payout-accounts/{userId:long}")]
-    [HasPermission(Permissions.BillPay, P.StipendPay, P.HonorariumPay)]
+    [HasPermission(Permissions.BillPay, P.StipendPay, P.HonorariumPay, Permissions.BillApprove, P.StipendApprove, P.HonorariumApprove)]
     public async Task<ActionResult<PayoutAccountDto>> ForPayee(long userId) => Ok(await payouts.GetForPayeeAsync(userId));
 
     [HttpGet("api/v1/payments/bill/{applicationId:long}/{month:regex(^\\d{{4}}-\\d{{2}}$)}/proof")]

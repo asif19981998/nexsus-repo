@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Badge, Button, Checkbox, DataTable, ErrorState, Input, Modal, PageHeader } from "@/components/ui";
 import { NoAccess } from "@/components/layout/InternshipShell";
+import { ApprovalNote } from "@/components/domain/AccountApproval";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { useDebounce } from "@/hooks/useApp";
 import { api, qs } from "@/lib/api";
 import { P } from "@/lib/internshipPermissions";
-import { formatDate } from "@/lib/formatters";
+import { AccountFields, EMPTY_ACCOUNT, InstitutionAccount } from "./_components/Accounts";
 
 const EMPTY_INSTITUTION = {
   name: "",
@@ -19,7 +20,6 @@ const EMPTY_INSTITUTION = {
   contactPhone: "",
   website: "",
 };
-const EMPTY_ACCOUNT = { fullName: "", email: "", phone: "", designation: "", password: "" };
 
 function institutionForm(d) {
   return {
@@ -35,9 +35,9 @@ function institutionForm(d) {
 }
 
 /**
- * The Commission's institutions. Each is created here with its primary account, and only these appear in the
- * university list students, trainers and Soft Skill batches pick from. Its accounts verify its own students' university
- * documents (transcript, studentship, degree, student ID).
+ * The Commission's institutions. Each is created here with its one account, and only these appear in the
+ * university list students, trainers and Soft Skill batches pick from. Its account verifies its own students' documents
+ * and can add students itself.
  */
 export default function InstitutionsPage() {
   const { can } = useSession();
@@ -56,7 +56,7 @@ export default function InstitutionsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Institutions"
-        description="Each institution is created with its own account, and only these institutions appear in the university list students pick from. The institution verifies its students' transcripts, studentship and degree certificates and student IDs."
+        description="Each institution is created with its own account, and only these institutions appear in the university list students pick from. The institution verifies all its students' documents and can add students itself."
         actions={<Button onClick={() => setCreating(true)}>Register institution</Button>}
       />
 
@@ -91,23 +91,31 @@ export default function InstitutionsPage() {
             { key: "type", label: "Type", render: (r) => <Badge tone={r.isPublic ? "blue" : "violet"}>{r.isPublic ? "Public" : "Private"}</Badge> },
             {
               key: "verifier",
-              label: "Verifies documents",
+              label: "Account",
               render: (r) =>
-                r.activeAccounts > 0 ? (
-                  <div>
-                    <p className="text-sm">
-                      {r.activeAccounts} account{r.activeAccounts === 1 ? "" : "s"}
-                    </p>
-                    <p className="text-xs text-secondary">{r.primaryAccountEmail}</p>
-                  </div>
+                r.hasActiveAccount ? (
+                  <p className="text-sm">{r.accountEmail}</p>
                 ) : (
-                  <span className="text-xs text-danger">No active account · students cannot pick it</span>
+                  <div>
+                    <p className={`text-sm ${r.accountToApprove ? "text-opportunity-dark" : "text-danger"}`}>
+                      {r.accountToApprove ? "Account not approved yet" : "No active account"}
+                    </p>
+                    <p className="text-xs text-secondary">Students cannot pick it</p>
+                  </div>
                 ),
             },
             {
               key: "waiting",
               label: "Waiting",
-              render: (r) => (r.waiting ? <Badge tone="amber">{r.waiting} to verify</Badge> : <span className="text-secondary">—</span>),
+              render: (r) =>
+                r.waiting || r.accountToApprove ? (
+                  <div className="flex flex-wrap gap-1">
+                    {r.waiting ? <Badge tone="amber">{r.waiting} to verify</Badge> : null}
+                    {r.accountToApprove ? <Badge tone="blue">Account to approve</Badge> : null}
+                  </div>
+                ) : (
+                  <span className="text-secondary">—</span>
+                ),
             },
             {
               key: "status",
@@ -175,26 +183,6 @@ function InstitutionFields({ form, setForm }) {
   );
 }
 
-function AccountFields({ account, setAccount }) {
-  const set = (k) => (e) => setAccount({ ...account, [k]: e.target.value });
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Input label="Full name" value={account.fullName} onChange={set("fullName")} placeholder="e.g. Office of the Registrar" required />
-      <Input label="Email" type="email" value={account.email} onChange={set("email")} required />
-      <Input label="Phone" value={account.phone} onChange={set("phone")} />
-      <Input label="Designation" value={account.designation} onChange={set("designation")} placeholder="e.g. Deputy Registrar" />
-      <Input
-        label="Initial password"
-        type="password"
-        value={account.password}
-        onChange={set("password")}
-        hint="At least 6 characters with a digit. It is emailed with the sign-in details."
-        required
-      />
-    </div>
-  );
-}
-
 function CreateInstitutionModal({ onClose, onCreated }) {
   const { run, busy } = useAction();
   const [form, setForm] = useState(EMPTY_INSTITUTION);
@@ -204,7 +192,9 @@ function CreateInstitutionModal({ onClose, onCreated }) {
   const save = async () => {
     setError("");
     try {
-      const created = await run(() => api.post("/institutions", { ...form, account }), "Institution registered", { silentError: true });
+      const created = await run(() => api.post("/institutions", { ...form, account }), "Institution saved. Another person must approve its account now.", {
+        silentError: true,
+      });
       onCreated(created);
     } catch (e) {
       setError(e.message);
@@ -212,16 +202,16 @@ function CreateInstitutionModal({ onClose, onCreated }) {
   };
 
   return (
-    <Modal open onClose={onClose} title="Register institution" description="The institution and its primary account are created together." size="lg">
+    <Modal open onClose={onClose} title="Register institution" description="The institution and its account are created together." size="lg">
       <div className="space-y-5">
         <InstitutionFields form={form} setForm={setForm} />
         <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-          <legend className="px-1 text-sm font-medium">Primary account</legend>
+          <legend className="px-1 text-sm font-medium">Account</legend>
           <p className="text-xs text-secondary">
-            The person at the institution who verifies its students&apos; documents. They get the Institution role and their sign-in
-            details by email.
+            An institution has one account. It does all the work there: students, documents, batches and payments.
           </p>
           <AccountFields account={account} setAccount={setAccount} />
+          <ApprovalNote />
         </fieldset>
         {error ? (
           <p role="alert" className="text-sm text-danger">
@@ -245,8 +235,6 @@ function InstitutionModal({ id, onClose, onChanged }) {
   const detail = useApiQuery(`/institutions/${id}`);
   const { run, busy } = useAction();
   const [form, setForm] = useState(null);
-  const [adding, setAdding] = useState(false);
-  const [account, setAccount] = useState(EMPTY_ACCOUNT);
   const [error, setError] = useState("");
 
   const d = detail.data;
@@ -262,17 +250,6 @@ function InstitutionModal({ id, onClose, onChanged }) {
     setError("");
     try {
       after(await run(() => api.put(`/institutions/${id}`, current), "Institution saved", { silentError: true }));
-    } catch (e) {
-      setError(e.message);
-    }
-  };
-
-  const addAccount = async () => {
-    setError("");
-    try {
-      after(await run(() => api.post(`/institutions/${id}/accounts`, account), "Account created", { silentError: true }));
-      setAdding(false);
-      setAccount(EMPTY_ACCOUNT);
     } catch (e) {
       setError(e.message);
     }
@@ -318,50 +295,17 @@ function InstitutionModal({ id, onClose, onChanged }) {
             ) : null}
           </section>
 
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold tracking-[0.14em] text-nexus-500 uppercase">Accounts</h3>
-              {!adding && d.isActive ? (
-                <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-                  Add account
-                </Button>
-              ) : null}
-            </div>
-            {d.accounts.length ? (
-              <div className="space-y-2">
-                {d.accounts.map((a) => (
-                  <div key={a.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-[#d5e3df] p-3 dark:border-nexus-800">
-                    <div className={`min-w-0 flex-1 ${a.isActive ? "" : "opacity-60"}`}>
-                      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                        {a.fullName}
-                        {a.isPrimary ? <Badge tone="green">Primary</Badge> : null}
-                        {!a.isActive ? <Badge tone="slate">Deactivated</Badge> : null}
-                      </p>
-                      <p className="text-xs text-secondary">
-                        {[a.email, a.phone, a.designation].filter(Boolean).join(" · ")} · since {formatDate(a.createdAt)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-                <p className="text-xs text-secondary">Reset passwords or deactivate accounts on the Users page.</p>
-              </div>
-            ) : (
-              <p className="text-sm text-secondary">No account.</p>
-            )}
-            {adding ? (
-              <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                <AccountFields account={account} setAccount={setAccount} />
-                <div className="flex justify-end gap-2">
-                  <Button variant="ghost" onClick={() => setAdding(false)}>
-                    Cancel
-                  </Button>
-                  <Button onClick={addAccount} disabled={busy}>
-                    Create account
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </section>
+          <div className="space-y-3">
+            <InstitutionAccount
+              institution={d}
+              onChanged={after}
+              onDecided={() => {
+                detail.reload();
+                onChanged();
+              }}
+            />
+            <p className="text-xs text-secondary">Send a password link or deactivate the account on the Users page. Once it is deactivated, a new one can be added here.</p>
+          </div>
 
           {error ? (
             <p role="alert" className="text-sm text-danger">

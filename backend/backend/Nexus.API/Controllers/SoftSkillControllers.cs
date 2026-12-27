@@ -46,7 +46,6 @@ public class SoftSkillBatchesController(ISoftSkillBatchService batches) : Contro
     [HasPermission(P.BatchView)]
     public async Task<ActionResult<List<SoftSkillBatchDto>>> List() => Ok(await batches.ListAsync());
 
-    /// <summary>Over the batches-per-year limit the response is 400 with code "needs_override" until an override reason is sent.</summary>
     [HttpPost]
     [HasPermission(P.BatchManage)]
     public async Task<ActionResult<SoftSkillBatchDto>> Create(CreateSoftSkillBatchRequest request) => Ok(await batches.CreateAsync(request));
@@ -55,7 +54,6 @@ public class SoftSkillBatchesController(ISoftSkillBatchService batches) : Contro
     [HasPermission(P.BatchView)]
     public async Task<ActionResult<SoftSkillBatchDto>> Get(long id) => Ok(await batches.GetAsync(id));
 
-    /// <summary>Edit a batch. Same "needs_override" flow as create when the new start date lands in a full year.</summary>
     [HttpPut("{id:long}")]
     [HasPermission(P.BatchManage)]
     public async Task<ActionResult<SoftSkillBatchDto>> Update(long id, UpdateSoftSkillBatchRequest request) => Ok(await batches.UpdateAsync(id, request));
@@ -270,7 +268,7 @@ public class SoftSkillTraineesController(ISoftSkillTraineeService trainees) : Co
     public async Task<ActionResult<TraineeDto>> Outcome(long id) => Ok(await trainees.IssueOutcomeAsync(id));
 }
 
-/// <summary>cl.10 stipends: paid or withheld by the finance section.</summary>
+/// <summary>cl.10 stipends: approved by one account, then paid by another; or withheld.</summary>
 [ApiController]
 [Route("api/v1/softskill/stipends")]
 public class SoftSkillStipendsController(ISoftSkillStipendService stipends) : ControllerBase
@@ -279,6 +277,15 @@ public class SoftSkillStipendsController(ISoftSkillStipendService stipends) : Co
     [HasPermission(P.StipendView)]
     public async Task<ActionResult<List<StipendRowDto>>> List([FromQuery] long? batchId, [FromQuery] string? status) =>
         Ok(await stipends.ListAsync(batchId, status));
+
+    [HttpPost("{traineeId:long}/{no:int}/approve")]
+    [HasPermission(P.StipendApprove)]
+    public async Task<ActionResult<StipendRowDto>> Approve(long traineeId, int no) => Ok(await stipends.ApproveAsync(traineeId, no));
+
+    [HttpPost("{traineeId:long}/{no:int}/send-back")]
+    [HasPermission(P.StipendApprove, P.StipendPay)]
+    public async Task<ActionResult<StipendRowDto>> SendBack(long traineeId, int no, ReasonRequest request) =>
+        Ok(await stipends.SendBackAsync(traineeId, no, request));
 
     /// <summary>Multipart: <c>transactionRef</c> and an optional <c>proof</c> receipt.</summary>
     [HttpPost("{traineeId:long}/{no:int}/pay")]
@@ -290,12 +297,12 @@ public class SoftSkillStipendsController(ISoftSkillStipendService stipends) : Co
         Ok(await stipends.PayAsync(traineeId, no, PaymentForm.From(transactionRef, proof)));
 
     [HttpPost("{traineeId:long}/{no:int}/withhold")]
-    [HasPermission(P.StipendPay)]
+    [HasPermission(P.StipendApprove, P.StipendPay)]
     public async Task<ActionResult<StipendRowDto>> Withhold(long traineeId, int no, ReasonRequest request) =>
         Ok(await stipends.WithholdAsync(traineeId, no, request));
 
     [HttpPost("{traineeId:long}/{no:int}/release")]
-    [HasPermission(P.StipendPay)]
+    [HasPermission(P.StipendApprove, P.StipendPay)]
     public async Task<ActionResult<StipendRowDto>> Release(long traineeId, int no) => Ok(await stipends.ReleaseAsync(traineeId, no));
 }
 
@@ -352,6 +359,15 @@ public class SoftSkillHonorariaController(ISoftSkillHonorariumService honoraria)
     [HttpGet("me")]
     [HasPermission(P.TrainerApply, P.MonitorVisit)]
     public async Task<ActionResult<List<HonorariumRowDto>>> Mine() => Ok(await honoraria.ListMineAsync());
+
+    [HttpPost("{kind}/{sourceId:long}/approve")]
+    [HasPermission(P.HonorariumApprove)]
+    public async Task<ActionResult<HonorariumRowDto>> Approve(string kind, long sourceId) => Ok(await honoraria.ApproveAsync(kind, sourceId));
+
+    [HttpPost("{kind}/{sourceId:long}/send-back")]
+    [HasPermission(P.HonorariumApprove, P.HonorariumPay)]
+    public async Task<ActionResult<HonorariumRowDto>> SendBack(string kind, long sourceId, ReasonRequest request) =>
+        Ok(await honoraria.SendBackAsync(kind, sourceId, request));
 
     /// <summary>Multipart: <c>transactionRef</c> and an optional <c>proof</c> receipt.</summary>
     [HttpPost("{kind}/{sourceId:long}/pay")]

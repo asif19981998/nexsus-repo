@@ -20,7 +20,7 @@ public interface IProgrammeCatalogService
 
 public sealed class ProgrammeCatalogService(
     IUnitOfWork uow, IPermissionService permissions, ICurrentUserService me,
-    IStudentInternshipService internship, IBatchService internshipBatches,
+    IStudentInternshipService internship,
     IStudentSoftSkillService softSkill, ITrainerService trainers) : IProgrammeCatalogService
 {
     public async Task<List<ProgrammeCardDto>> ListMineAsync()
@@ -31,7 +31,7 @@ public sealed class ProgrammeCatalogService(
         if (await permissions.HasAsync(Permissions.ProgrammeView))
         {
             var e = await internship.GetEligibilityAsync();
-            var open = await internshipBatches.ListOpenAsync();
+            var open = await internship.ListOpenBatchesAsync();
             var first = open.OrderBy(b => b.ApplyTo).FirstOrDefault();
             var latest = (await uow.Applications.GetLatestForStudentAsync(userId))?.Status;
             cards.Add(new ProgrammeCardDto(Modules.Internship, Modules.NameOf(Modules.Internship),

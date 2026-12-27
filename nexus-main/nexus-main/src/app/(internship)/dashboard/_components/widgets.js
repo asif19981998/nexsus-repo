@@ -219,7 +219,7 @@ export function SoftSkillStaff({ data, manageHref }) {
         <StatCard label="Open batches" value={data.openBatches} hint={`${data.seatsLeft} seats left`} icon={<ClipboardList className="h-5 w-5" />} tone="teal" />
         <StatCard label="University groups" value={data.universityGroups} hint="Open, selection or running" icon={<School className="h-5 w-5" />} tone="blue" />
         <StatCard label="In training" value={data.activeTrainees} hint="Trainees" icon={<Users className="h-5 w-5" />} tone="violet" />
-        <StatCard label="Stipends ready" value={data.stipendsReady} hint="Not yet paid" icon={<Wallet className="h-5 w-5" />} tone="green" />
+        <StatCard label="Stipends ready" value={data.stipendsReady} hint={`Approved · ${data.stipendsToApprove} to approve`} icon={<Wallet className="h-5 w-5" />} tone="green" />
         <StatCard label="Certificates" value={data.certified} hint="Issued" icon={<Award className="h-5 w-5" />} tone="amber" />
       </div>
       {data.funnel.some((f) => f.count > 0) ? (
@@ -267,7 +267,7 @@ export function MyInterns({ rows }) {
 
 export function ReviewQueue({ rows }) {
   return (
-    <Panel title="Documents to verify" description="People waiting for a document review" href="/internship/users">
+    <Panel title="Documents to verify" description="People waiting for a document review" href="/internship/users?tab=review">
       {rows.length ? (
         <ScrollList count={rows.length}>
         <ul className="divide-y divide-slate-200 dark:divide-slate-700">
@@ -373,7 +373,7 @@ export function HonorariumSummary({ rows }) {
   return (
     <Panel title={<>My honorarium <ClauseInfo scheme="softskill" clause="cl.17" note="Honoraria for trainers, coordinators and monitors." /></>} description="Sessions, coordination and visits">
       <dl className="grid grid-cols-2 gap-2">
-        <Fact label="Due">{formatCurrency(sum("Due"))}</Fact>
+        <Fact label="Due">{formatCurrency(sum("Awaiting approval") + sum("Ready to pay"))}</Fact>
         <Fact label="Paid">{formatCurrency(sum("Paid"))}</Fact>
       </dl>
       {rateMissing ? (

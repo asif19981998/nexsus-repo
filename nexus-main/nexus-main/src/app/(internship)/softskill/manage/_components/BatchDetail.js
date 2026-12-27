@@ -6,8 +6,10 @@ import { Award, GraduationCap, School, UserCheck, Users } from "lucide-react";
 import { Badge, Button, DataTable, ErrorState, PageHeader, Progress, Select, StatCard, StatusBadge, buttonClass } from "@/components/ui";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api, qs } from "@/lib/api";
+import { AssignStudents, RemoveStudent, useCanAssign } from "@/components/domain/AssignStudents";
+import { isInstitution } from "@/lib/internshipPermissions";
 import { SP } from "@/lib/softskillPermissions";
-import { formatDate } from "@/lib/formatters";
+import { formatCurrency, formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/cn";
 import { period } from "../../_components/ui";
 import { EDITABLE, EditBatchModal, NEXT } from "./BatchesTab";
@@ -42,7 +44,7 @@ function Fact({ label, children }) {
 
 /** One Soft Skill batch: its settings, university groups, and every student who applied to it. */
 export function BatchDetail({ id }) {
-  const { can } = useSession();
+  const { can, user } = useSession();
   const { data: batch, error, setData, reload } = useApiQuery(`/softskill/batches/${id}`);
   const setup = useApiQuery("/softskill/setup");
   const students = useApiQuery(can(SP.applicationView) ? `/softskill/applications${qs({ batchId: id })}` : null);
@@ -51,6 +53,7 @@ export function BatchDetail({ id }) {
   const [filter, setFilter] = useState("seats");
   const [group, setGroup] = useState("all");
   const manage = can(SP.batchManage);
+  const assigns = useCanAssign(batch);
 
   if (error) {
     return (
@@ -77,6 +80,11 @@ export function BatchDetail({ id }) {
     }
   };
 
+  const refresh = () => {
+    reload();
+    students.reload();
+  };
+
   const all = (students.data || []).filter((x) => group === "all" || String(x.universityGroupId) === group);
   const count = (list) => all.filter((x) => list.includes(x.status)).length;
   const current = FILTERS.find((f) => f.key === filter);
@@ -94,9 +102,15 @@ export function BatchDetail({ id }) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={batch.status} />
+            {batch.institution && !isInstitution(user) ? <Badge tone="blue">Opened by {batch.institution}</Badge> : null}
             {manage && EDITABLE.includes(batch.status) ? (
               <Button size="sm" variant="outline" disabled={busy || !setup.data} onClick={() => setEditing(true)}>
                 Edit batch
+              </Button>
+            ) : null}
+            {manage && batch.institutionId && batch.status === "Draft" ? (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => move("Selection")}>
+                Skip applications
               </Button>
             ) : null}
             {manage && NEXT[batch.status] ? (
@@ -108,15 +122,16 @@ export function BatchDetail({ id }) {
         }
       />
 
-      <div className="card-surface grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="card-surface grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-5">
         <Fact label="Apply window">{period(batch.applyFrom, batch.applyTo)}</Fact>
         <Fact label="Training">{period(batch.startDate, batch.endDate)}</Fact>
+        <Fact label="Monthly stipend">{formatCurrency(batch.monthlyStipend)}</Fact>
         <Fact label="Seats">
           <Progress value={seatPct} label={`${batch.taken} of ${batch.capacity} selected`} />
         </Fact>
         <Fact label="Note">{batch.note || "—"}</Fact>
         {batch.overrideReason ? (
-          <div className="sm:col-span-2 lg:col-span-4">
+          <div className="sm:col-span-2 lg:col-span-5">
             <Badge tone="amber">Override: {batch.overrideReason}</Badge>
           </div>
         ) : null}
@@ -156,7 +171,10 @@ export function BatchDetail({ id }) {
 
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 className="text-lg font-semibold tracking-tight">Students in this batch</h2>
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-lg font-semibold tracking-tight">Students in this batch</h2>
+                <AssignStudents module="softskill" batch={batch} capacity={batch.capacity} taken={batch.taken} onDone={refresh} />
+              </div>
               <div className="flex flex-wrap items-end gap-3">
                 {batch.universityGroups.length > 1 ? (
                   <Select
@@ -231,9 +249,12 @@ export function BatchDetail({ id }) {
                     label: "",
                     render: (x) =>
                       SEAT.includes(x.status) ? (
-                        <Link href={`/softskill/university-groups/${x.universityGroupId}`} className={buttonClass({ size: "sm", variant: "outline" })}>
-                          Open group
-                        </Link>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Link href={`/softskill/university-groups/${x.universityGroupId}`} className={buttonClass({ size: "sm", variant: "outline" })}>
+                            Open group
+                          </Link>
+                          {assigns && x.status === "Selected" ? <RemoveStudent module="softskill" batch={batch} student={x.student} onDone={refresh} /> : null}
+                        </div>
                       ) : null,
                   },
                 ]}

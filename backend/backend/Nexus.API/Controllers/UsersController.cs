@@ -8,7 +8,7 @@ namespace Nexus.API.Controllers;
 
 [ApiController]
 [Route("api/v1/users")]
-public class UsersController(IUserService users) : ControllerBase
+public class UsersController(IUserService users, IAuthService auth) : ControllerBase
 {
     [HttpGet]
     [HasPermission(Permissions.UsersView)]
@@ -19,7 +19,7 @@ public class UsersController(IUserService users) : ControllerBase
     [HasPermission(Permissions.UsersView)]
     public async Task<ActionResult<UserDetailDto>> Get(long id) => Ok(await users.GetAsync(id));
 
-    /// <summary>Create a user and give them a role (Admin, Student or Mentor).</summary>
+    /// <summary>Create a user and give them a role. An Admin or Institution account waits for a second person: see account-requests.</summary>
     [HttpPost]
     [HasPermission(Permissions.UsersManage)]
     public async Task<ActionResult<UserDetailDto>> Create(CreateUserRequest request)
@@ -36,6 +36,11 @@ public class UsersController(IUserService users) : ControllerBase
     [HasPermission(Permissions.UsersManage)]
     public async Task<ActionResult<UserDetailDto>> SetActive(long id, SetActiveRequest request) => Ok(await users.SetActiveAsync(id, request.IsActive));
 
+    /// <summary>What an administrator's account may do: Head, Documents, Programmes, Internship, SoftSkill or Accounts. Not one's own.</summary>
+    [HttpPut("{id:long}/duty")]
+    [HasPermission(Permissions.UsersManage)]
+    public async Task<ActionResult<UserDetailDto>> SetDuty(long id, SetDutyRequest request) => Ok(await users.SetDutyAsync(id, request.Duty));
+
     [HttpPost("{id:long}/reset-password")]
     [HasPermission(Permissions.UsersManage)]
     public async Task<IActionResult> ResetPassword(long id, ResetPasswordRequest request)
@@ -43,6 +48,14 @@ public class UsersController(IUserService users) : ControllerBase
         await users.ResetPasswordAsync(id, request.NewPassword);
         return NoContent();
     }
+
+    /// <summary>
+    /// Emails the account's owner a link to choose a password. A server that sends no email answers with the link instead,
+    /// but only for an account that never had a password, and not to the person who asked for that account.
+    /// </summary>
+    [HttpPost("{id:long}/password-link")]
+    [HasPermission(Permissions.UsersManage)]
+    public async Task<ActionResult<PasswordLinkDto>> SendPasswordLink(long id) => Ok(new PasswordLinkDto(await auth.SendPasswordLinkAsync(id)));
 
     [HttpGet("roles")]
     [HasPermission(Permissions.UsersView, Permissions.UsersManage)]

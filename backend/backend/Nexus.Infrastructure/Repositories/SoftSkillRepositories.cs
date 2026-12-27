@@ -34,8 +34,10 @@ public class SoftSkillSetupRepository(NexusDbContext ctx) : ISoftSkillSetupRepos
 
 public class SoftSkillBatchRepository(NexusDbContext ctx) : BaseRepository<SoftSkillBatch>(ctx), ISoftSkillBatchRepository
 {
-    public Task<List<SoftSkillBatch>> ListAsync() =>
+    public Task<List<SoftSkillBatch>> ListAsync(long? institutionId = null) =>
         Set.AsNoTracking().AsSplitQuery()
+            .Where(b => institutionId == null || b.InstitutionId == institutionId)
+            .Include(b => b.Institution)
             .Include(b => b.UniversityGroups).ThenInclude(c => c.University)
             .Include(b => b.UniversityGroups).ThenInclude(c => c.Coordinator)
             .OrderByDescending(b => b.StartDate).ThenByDescending(b => b.Id)
@@ -57,8 +59,8 @@ public class SoftSkillBatchRepository(NexusDbContext ctx) : BaseRepository<SoftS
     public Task<int> TakenSeatsAsync(long universityGroupId) =>
         Ctx.SoftSkillApplications.CountAsync(a => a.UniversityGroupId == universityGroupId && SoftSkillRules.SeatStatuses.Contains(a.Status));
 
-    public Task<int> CountInYearAsync(int year, bool includeCancelled) =>
-        Set.CountAsync(b => b.Year == year && (includeCancelled || b.Status != BatchStatus.Cancelled));
+    public Task<int> CountInYearAsync(int year, long? institutionId = null) =>
+        Set.CountAsync(b => b.Year == year && b.InstitutionId == institutionId);
 
     public async Task<int> CountDatedWorkOutsideAsync(long batchId, DateOnly from, DateOnly to)
     {
@@ -85,15 +87,19 @@ public class SoftSkillApplicationRepository(NexusDbContext ctx) : BaseRepository
     public Task<SoftSkillApplication?> GetLatestForStudentAsync(long studentId) =>
         Detail().Where(a => a.StudentId == studentId).OrderByDescending(a => a.AppliedAt).ThenByDescending(a => a.Id).FirstOrDefaultAsync();
 
+    public Task<List<ApplicationRef>> ListRefsForStudentsAsync(IReadOnlyCollection<long> studentIds) =>
+        Set.Where(a => studentIds.Contains(a.StudentId)).Select(a => new ApplicationRef(a.Id, a.StudentId, a.BatchId, a.Batch.Name, a.Status)).ToListAsync();
+
     public Task<List<ApplicationStatus>> GetStatusesForStudentAsync(long studentId) =>
         Set.Where(a => a.StudentId == studentId).Select(a => a.Status).ToListAsync();
 
-    public Task<List<SoftSkillApplication>> ListAsync(long? batchId, long? universityGroupId, ApplicationStatus? status) =>
+    public Task<List<SoftSkillApplication>> ListAsync(long? batchId, long? universityGroupId, ApplicationStatus? status, long? institutionId = null) =>
         Set.AsNoTracking().AsSplitQuery()
             .Include(a => a.Batch)
             .Include(a => a.UniversityGroup).ThenInclude(c => c.University)
             .Include(a => a.Student).ThenInclude(s => s.Educations)
-            .Where(a => (batchId == null || a.BatchId == batchId) && (universityGroupId == null || a.UniversityGroupId == universityGroupId) && (status == null || a.Status == status))
+            .Where(a => (batchId == null || a.BatchId == batchId) && (universityGroupId == null || a.UniversityGroupId == universityGroupId) && (status == null || a.Status == status)
+                && (institutionId == null || a.Batch.InstitutionId == institutionId))
             .ToListAsync();
 
     public Task<List<SoftSkillApplication>> ListTrackedForBatchAsync(long batchId, IReadOnlyCollection<ApplicationStatus> statuses) =>
@@ -118,7 +124,7 @@ public class SoftSkillUniversityGroupRepository(NexusDbContext ctx) : BaseReposi
             .Include(c => c.Trainees).ThenInclude(t => t.Stipends)
             .FirstOrDefaultAsync(c => c.Id == id);
 
-    public Task<List<SoftSkillUniversityGroup>> ListAsync(long? batchId, long? userId) =>
+    public Task<List<SoftSkillUniversityGroup>> ListAsync(long? batchId, long? userId, long? institutionId = null) =>
         Set.AsNoTracking().AsSplitQuery()
             .Include(c => c.Batch)
             .Include(c => c.University)
@@ -126,7 +132,8 @@ public class SoftSkillUniversityGroupRepository(NexusDbContext ctx) : BaseReposi
             .Include(c => c.Trainees)
             .Include(c => c.Sessions)
             .Where(c => (batchId == null || c.BatchId == batchId)
-                && (userId == null || c.CoordinatorId == userId || c.Sessions.Any(s => s.TrainerId == userId)))
+                && (userId == null || c.CoordinatorId == userId || c.Sessions.Any(s => s.TrainerId == userId))
+                && (institutionId == null || c.Batch.InstitutionId == institutionId))
             .OrderByDescending(c => c.Batch.StartDate).ThenBy(c => c.University.Name)
             .ToListAsync();
 }
@@ -165,9 +172,10 @@ public class SoftSkillTraineeRepository(NexusDbContext ctx) : BaseRepository<Sof
 
     public Task<SoftSkillTrainee?> GetDetailAsync(long id) => Graph(Set).FirstOrDefaultAsync(t => t.Id == id);
 
-    public Task<List<SoftSkillTrainee>> ListAsync(long? batchId, long? universityGroupId) =>
+    public Task<List<SoftSkillTrainee>> ListAsync(long? batchId, long? universityGroupId, long? institutionId = null) =>
         Graph(Set.AsNoTrackingWithIdentityResolution())
-            .Where(t => (batchId == null || t.UniversityGroup.BatchId == batchId) && (universityGroupId == null || t.UniversityGroupId == universityGroupId))
+            .Where(t => (batchId == null || t.UniversityGroup.BatchId == batchId) && (universityGroupId == null || t.UniversityGroupId == universityGroupId)
+                && (institutionId == null || t.UniversityGroup.Batch.InstitutionId == institutionId))
             .OrderBy(t => t.Application.Student.FullName)
             .ToListAsync();
 }
@@ -180,10 +188,11 @@ public class SoftSkillVisitRepository(NexusDbContext ctx) : BaseRepository<SoftS
             .Include(v => v.Monitor)
             .Include(v => v.Session).ThenInclude(s => s!.Topic);
 
-    public Task<List<SoftSkillMonitoringVisit>> ListAsync(long? batchId, long? universityGroupId, long? monitorId, VisitStatus? status) =>
+    public Task<List<SoftSkillMonitoringVisit>> ListAsync(long? batchId, long? universityGroupId, long? monitorId, VisitStatus? status, long? institutionId = null) =>
         Graph(Set.AsNoTracking())
             .Where(v => (batchId == null || v.UniversityGroup.BatchId == batchId) && (universityGroupId == null || v.UniversityGroupId == universityGroupId)
-                && (monitorId == null || v.MonitorId == monitorId) && (status == null || v.Status == status))
+                && (monitorId == null || v.MonitorId == monitorId) && (status == null || v.Status == status)
+                && (institutionId == null || v.UniversityGroup.Batch.InstitutionId == institutionId))
             .OrderByDescending(v => v.PlannedOn).ThenByDescending(v => v.Id)
             .ToListAsync();
 
@@ -192,37 +201,41 @@ public class SoftSkillVisitRepository(NexusDbContext ctx) : BaseRepository<SoftS
 
 public class SoftSkillHonorariumRepository(NexusDbContext ctx) : BaseRepository<SoftSkillHonorarium>(ctx), ISoftSkillHonorariumRepository
 {
-    public Task<List<SoftSkillHonorarium>> ListPaidAsync(long? batchId, long? personId) =>
+    public Task<List<SoftSkillHonorarium>> ListRecordedAsync(long? batchId, long? personId, long? institutionId = null) =>
         Set.AsNoTracking()
             .Include(h => h.Person)
             .Include(h => h.UniversityGroup).ThenInclude(c => c.Batch)
             .Include(h => h.UniversityGroup).ThenInclude(c => c.University)
-            .Where(h => (batchId == null || h.UniversityGroup.BatchId == batchId) && (personId == null || h.PersonId == personId))
+            .Where(h => (batchId == null || h.UniversityGroup.BatchId == batchId) && (personId == null || h.PersonId == personId)
+                && (institutionId == null || h.UniversityGroup.Batch.InstitutionId == institutionId))
             .ToListAsync();
 
-    public Task<List<SoftSkillSession>> ListHeldSessionsAsync(long? batchId, long? trainerId) =>
+    public Task<List<SoftSkillSession>> ListHeldSessionsAsync(long? batchId, long? trainerId, long? institutionId = null) =>
         Ctx.SoftSkillSessions.AsNoTracking()
             .Include(s => s.UniversityGroup).ThenInclude(c => c.Batch)
             .Include(s => s.UniversityGroup).ThenInclude(c => c.University)
             .Include(s => s.Trainer)
             .Include(s => s.Topic)
-            .Where(s => s.Status == SessionStatus.Held && (batchId == null || s.UniversityGroup.BatchId == batchId) && (trainerId == null || s.TrainerId == trainerId))
+            .Where(s => s.Status == SessionStatus.Held && (batchId == null || s.UniversityGroup.BatchId == batchId) && (trainerId == null || s.TrainerId == trainerId)
+                && (institutionId == null || s.UniversityGroup.Batch.InstitutionId == institutionId))
             .ToListAsync();
 
-    public Task<List<SoftSkillUniversityGroup>> ListReportedUniversityGroupsAsync(long? batchId, long? coordinatorId) =>
+    public Task<List<SoftSkillUniversityGroup>> ListReportedUniversityGroupsAsync(long? batchId, long? coordinatorId, long? institutionId = null) =>
         Ctx.SoftSkillUniversityGroups.AsNoTracking()
             .Include(c => c.Batch).Include(c => c.University).Include(c => c.Coordinator)
             .Where(c => c.FinalReportAt != null && c.CoordinatorId != null
-                && (batchId == null || c.BatchId == batchId) && (coordinatorId == null || c.CoordinatorId == coordinatorId))
+                && (batchId == null || c.BatchId == batchId) && (coordinatorId == null || c.CoordinatorId == coordinatorId)
+                && (institutionId == null || c.Batch.InstitutionId == institutionId))
             .ToListAsync();
 
-    public Task<List<SoftSkillMonitoringVisit>> ListSubmittedVisitsAsync(long? batchId, long? monitorId) =>
+    public Task<List<SoftSkillMonitoringVisit>> ListSubmittedVisitsAsync(long? batchId, long? monitorId, long? institutionId = null) =>
         Ctx.SoftSkillMonitoringVisits.AsNoTracking()
             .Include(v => v.UniversityGroup).ThenInclude(c => c.Batch)
             .Include(v => v.UniversityGroup).ThenInclude(c => c.University)
             .Include(v => v.Monitor)
-            .Where(v => v.Status == VisitStatus.Submitted && (batchId == null || v.UniversityGroup.BatchId == batchId) && (monitorId == null || v.MonitorId == monitorId))
+            .Where(v => v.Status == VisitStatus.Submitted && (batchId == null || v.UniversityGroup.BatchId == batchId) && (monitorId == null || v.MonitorId == monitorId)
+                && (institutionId == null || v.UniversityGroup.Batch.InstitutionId == institutionId))
             .ToListAsync();
 
-    public Task<bool> IsPaidAsync(HonorariumKind kind, long sourceId) => Set.AnyAsync(h => h.Kind == kind && h.SourceId == sourceId);
+    public Task<bool> IsPaidAsync(HonorariumKind kind, long sourceId) => Set.AnyAsync(h => h.Kind == kind && h.SourceId == sourceId && h.PaidAt != null);
 }

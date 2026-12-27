@@ -40,8 +40,9 @@ public static class SoftSkillMapper
     {
         var universityGroups = b.UniversityGroups.OrderBy(c => c.University.SortOrder).ThenBy(c => c.University.Name)
             .Select(c => UniversityGroup(c, taken.GetValueOrDefault(c.Id))).ToList();
-        return new(b.Id, b.Code, b.Name, b.Year, b.Status.Label(), b.ApplyFrom, b.ApplyTo, b.StartDate, b.EndDate, b.Note, b.OverrideReason,
-            universityGroups, universityGroups.Sum(c => c.Capacity), universityGroups.Sum(c => c.Taken));
+        return new(b.Id, b.Code, b.Name, b.Year, b.Status.Label(), b.ApplyFrom, b.ApplyTo, b.StartDate, b.EndDate, b.MonthlyStipend, b.Note, b.OverrideReason,
+            universityGroups, universityGroups.Sum(c => c.Capacity), universityGroups.Sum(c => c.Taken),
+            b.InstitutionId, b.Institution?.Name);
     }
 
     // ---------- applications ----------

@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
+import { toast } from "sonner";
 import {
   Badge,
   Button,
@@ -20,13 +22,17 @@ import {
   Tabs,
 } from "@/components/ui";
 import { ClauseInfo } from "@/components/ui/ClauseInfo";
+import { ApprovalNote, PasswordLinkDialog } from "@/components/domain/AccountApproval";
 import { NoAccess, useSetup } from "@/components/layout/InternshipShell";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api, qs } from "@/lib/api";
-import { P, roleLabel } from "@/lib/internshipPermissions";
+import { cn } from "@/lib/cn";
+import { P, dutyLabel, needsApproval, roleLabel } from "@/lib/internshipPermissions";
 import { formatDate } from "@/lib/formatters";
+import { DutySelect } from "@/components/domain/DutySelect";
 import { UserDocumentsModal } from "./_components/UserDocumentsModal";
 import { ReviewQueue } from "./_components/ReviewQueue";
+import { ApprovalQueue } from "./_components/ApprovalQueue";
 import { stripClauses } from "@/components/ui/clauseText";
 
 const ROLE_TONE = { Admin: "violet", Mentor: "blue", Student: "teal", Trainer: "cyan", Monitor: "amber", Institution: "green" };
@@ -40,6 +46,7 @@ const EMPTY = {
   designation: "",
   departmentId: "",
   institutionId: "",
+  duty: "",
   university: "",
   programme: "",
   level: "Undergraduate",
@@ -88,29 +95,66 @@ function toBody(f, creating, role) {
         : null,
   };
   if (creating) {
-    body.password = f.password;
+    if (f.role === "Admin") body.duty = f.duty || null;
+    if (!needsApproval(f.role)) body.password = f.password;
     body.role = f.role;
   }
   return body;
 }
 
+/** A tab's label with how many are waiting in it. */
+function CountedLabel({ children, count }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      {children}
+      {count ? <span className="rounded-full bg-opportunity px-1.5 py-0.5 text-[11px] leading-none font-semibold text-white">{count}</span> : null}
+    </span>
+  );
+}
+
+const STATUS = {
+  active: { label: "Active", dot: "bg-success", text: "" },
+  waiting: { label: "Waiting for approval", dot: "bg-opportunity", text: "text-opportunity-dark" },
+  off: { label: "Deactivated", dot: "bg-slate-400", text: "text-secondary" },
+};
+const statusOf = (u) => STATUS[u.awaitingApproval ? "waiting" : u.isActive ? "active" : "off"];
+
 export default function UsersPage() {
-  const { can } = useSession();
+  // useSearchParams needs a Suspense boundary in this Next.js version.
+  return (
+    <Suspense fallback={null}>
+      <Users />
+    </Suspense>
+  );
+}
+
+function Users() {
+  const { user: me, can } = useSession();
   const { departments } = useSetup();
   const [role, setRole] = useState("all");
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState("all");
+  const router = useRouter();
+  // The open tab lives in the URL, so a notification or the dashboard can open it.
+  const wanted = useSearchParams().get("tab");
+  const setTab = (value) => router.replace(`/internship/users?tab=${value}`, { scroll: false });
   const list = useApiQuery(can(P.usersView) ? `/users${qs({ role, search: search.trim() })}` : null);
-  const queue = useApiQuery(can(P.usersView) ? "/users?toReview=true" : null);
+  const review = can(P.documentsReview);
+  const queue = useApiQuery(review ? "/users?toReview=true" : null);
+  const requests = useApiQuery(can(P.usersManage) ? "/account-requests" : null);
   const roles = useApiQuery(can(P.usersView) ? "/users/roles" : null);
   const institutions = useApiQuery(can(P.usersManage) ? "/universities" : null);
   const { run, busy } = useAction();
-  const [modal, setModal] = useState(null); // { mode: "create" | "edit" | "password", user }
+  const [modal, setModal] = useState(null); // { mode: "create" | "edit" | "password" | "duty", user }
   const [docsFor, setDocsFor] = useState(null); // user whose documents are open
   const [form, setForm] = useState(EMPTY);
   const [password, setPassword] = useState("");
+  const [duty, setDuty] = useState("");
+  const [link, setLink] = useState(null); // { account, url } to hand over, when the server sends no email
   const [error, setError] = useState("");
   const manage = can(P.usersManage);
+  const tabs = ["all", review && "review", manage && "approval"].filter(Boolean);
+  // A document officer comes here for the files that wait.
+  const tab = tabs.includes(wanted) ? wanted : review && !manage ? "review" : "all";
 
   if (!can(P.usersView)) return <NoAccess what="user management" />;
 
@@ -120,6 +164,7 @@ export default function UsersPage() {
   const open = async (mode, user) => {
     setError("");
     setPassword("");
+    setDuty(user?.duty || "");
     if (mode === "create") {
       setForm(EMPTY);
       setModal({ mode });
@@ -141,10 +186,13 @@ export default function UsersPage() {
   const save = async () => {
     setError("");
     try {
-      if (modal.mode === "create") await run(() => api.post("/users", toBody(form, true, form.role)), "User created", { silentError: true });
-      else await run(() => api.put(`/users/${modal.user.id}`, toBody(form, false, modal.user.role)), "User updated", { silentError: true });
+      if (modal.mode === "create") {
+        const created = await run(() => api.post("/users", toBody(form, true, form.role)), null, { silentError: true });
+        toast.success(created.awaitingApproval ? "Account saved. Another person must approve it now." : "User created");
+        if (created.passwordLink) setLink({ account: created, url: created.passwordLink });
+      } else await run(() => api.put(`/users/${modal.user.id}`, toBody(form, false, modal.user.role)), "User updated", { silentError: true });
       setModal(null);
-      list.reload();
+      reloadAll();
     } catch (e) {
       setError(e.message);
     }
@@ -160,36 +208,61 @@ export default function UsersPage() {
     }
   };
 
+  const saveDuty = async () => {
+    setError("");
+    try {
+      await run(() => api.put(`/users/${modal.user.id}/duty`, { duty }), `Duty of ${modal.user.fullName} changed`, { silentError: true });
+      setModal(null);
+      reloadAll();
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const sendLink = async (u) => {
+    const sent = await run(() => api.post(`/users/${u.id}/password-link`));
+    if (sent?.passwordLink) setLink({ account: u, url: sent.passwordLink });
+    else if (sent) toast.success(`Password link sent to ${u.email}`);
+  };
+
   const toggleActive = async (u) => {
     if (await run(() => api.post(`/users/${u.id}/active`, { isActive: !u.isActive }), u.isActive ? "User deactivated" : "User activated")) list.reload();
   };
   const reloadAll = () => {
     list.reload();
     queue.reload();
+    requests.reload();
   };
   const roleInfo = Object.fromEntries((roles.data || []).map((r) => [r.name, r.description]));
   const waiting = queue.data?.length || 0;
+  // Accounts this person asked for are someone else's to approve.
+  const toApprove = (requests.data || []).filter((r) => r.requestedById !== me?.id).length;
 
   const creating = modal?.mode === "create";
   const effectiveRole = creating ? form.role : modal?.user?.role;
+  const guarded = needsApproval(effectiveRole);
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Users"
-        description="Everyone who can sign in. People who upload documents wait under “Waiting for review” until you check their files."
+        description={`Everyone who can sign in.${review ? " People who upload documents wait under “Waiting for review” until you check their files." : ""}`}
         actions={manage ? <Button onClick={() => open("create")}>Create user</Button> : null}
       />
 
       <Tabs value={tab} onChange={setTab}>
         <TabList>
           <Tab value="all">All users</Tab>
-          <Tab value="review">
-            <span className="inline-flex items-center gap-2">
-              Waiting for review
-              {waiting ? <span className="rounded-full bg-opportunity px-1.5 py-0.5 text-[11px] leading-none font-semibold text-white">{waiting}</span> : null}
-            </span>
-          </Tab>
+          {review ? (
+            <Tab value="review">
+              <CountedLabel count={waiting}>Waiting for review</CountedLabel>
+            </Tab>
+          ) : null}
+          {manage ? (
+            <Tab value="approval">
+              <CountedLabel count={toApprove}>Waiting for approval</CountedLabel>
+            </Tab>
+          ) : null}
         </TabList>
       </Tabs>
 
@@ -198,6 +271,12 @@ export default function UsersPage() {
           <ErrorState title="Could not load the review list" description={queue.error.message} action={<Button onClick={queue.reload}>Try again</Button>} />
         ) : (
           <ReviewQueue users={queue.data} onReview={setDocsFor} />
+        )
+      ) : tab === "approval" ? (
+        requests.error ? (
+          <ErrorState title="Could not load the new accounts" description={requests.error.message} action={<Button onClick={requests.reload}>Try again</Button>} />
+        ) : (
+          <ApprovalQueue requests={requests.data} onDone={reloadAll} />
         )
       ) : (
         <>
@@ -228,7 +307,7 @@ export default function UsersPage() {
                   key: "name",
                   label: "User",
                   render: (u) => (
-                    <div className={u.isActive ? "" : "opacity-60"}>
+                    <div className={u.isActive || u.awaitingApproval ? "" : "opacity-60"}>
                       <p className="font-medium">{u.fullName}</p>
                       <p className="text-xs text-secondary">{u.email}</p>
                     </div>
@@ -249,8 +328,13 @@ export default function UsersPage() {
                 {
                   key: "detail",
                   label: "University / office",
-                  render: (u) =>
-                    [u.designation, u.department, u.institution || u.university].filter(Boolean).join(" · ") || <span className="text-secondary">—</span>,
+                  render: (u) => (
+                    <div className="max-w-56 whitespace-normal">
+                      {[dutyLabel(u), u.designation, u.department, u.institution || u.university].filter(Boolean).join(" · ") || (
+                        <span className="text-secondary">—</span>
+                      )}
+                    </div>
+                  ),
                 },
                 {
                   key: "documents",
@@ -268,16 +352,14 @@ export default function UsersPage() {
                 {
                   key: "status",
                   label: "Status",
-                  render: (u) =>
-                    u.isActive ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs">
-                        <span className="h-1.5 w-1.5 rounded-full bg-success" /> Active
+                  render: (u) => {
+                    const s = statusOf(u);
+                    return (
+                      <span className={cn("inline-flex items-center gap-1.5 text-xs", s.text)}>
+                        <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} /> {s.label}
                       </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 text-xs text-secondary">
-                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400" /> Deactivated
-                      </span>
-                    ),
+                    );
+                  },
                 },
                 { key: "created", label: "Joined", render: (u) => <span className="text-secondary">{formatDate(u.createdAt)}</span> },
                 {
@@ -295,14 +377,21 @@ export default function UsersPage() {
                               <MoreHorizontal className="h-4 w-4" />
                             </IconButton>
                           }
-                          items={[
-                            { label: "Documents", onClick: () => setDocsFor(u) },
-                            { label: "Reset password", onClick: () => open("password", u) },
-                            { divider: true },
-                            u.isActive
-                              ? { label: "Deactivate account", danger: true, disabled: busy, onClick: () => toggleActive(u) }
-                              : { label: "Activate account", disabled: busy, onClick: () => toggleActive(u) },
-                          ]}
+                          items={
+                            u.awaitingApproval
+                              ? [{ label: "Go to approval", onClick: () => setTab("approval") }]
+                              : [
+                                  { label: "Documents", onClick: () => setDocsFor(u) },
+                                  needsApproval(u.role)
+                                    ? { label: "Send password link", disabled: busy || !u.isActive, onClick: () => sendLink(u) }
+                                    : { label: "Reset password", onClick: () => open("password", u) },
+                                  ...(u.role === "Admin" && u.id !== me?.id ? [{ label: "Change duty", onClick: () => open("duty", u) }] : []),
+                                  { divider: true },
+                                  u.isActive
+                                    ? { label: "Deactivate account", danger: true, disabled: busy, onClick: () => toggleActive(u) }
+                                    : { label: "Activate account", disabled: busy, onClick: () => toggleActive(u) },
+                                ]
+                          }
                         />
                       </div>
                     ) : (
@@ -317,7 +406,7 @@ export default function UsersPage() {
         </>
       )}
 
-      {docsFor ? <UserDocumentsModal user={docsFor} manage={manage} onClose={() => setDocsFor(null)} onChanged={reloadAll} /> : null}
+      {docsFor ? <UserDocumentsModal user={docsFor} onClose={() => setDocsFor(null)} onChanged={reloadAll} /> : null}
 
       <Modal
         open={modal?.mode === "create" || modal?.mode === "edit"}
@@ -329,19 +418,35 @@ export default function UsersPage() {
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Full name" value={form.fullName} onChange={set("fullName")} required />
-            <Input label="Email" type="email" value={form.email} onChange={set("email")} required />
+            <Input
+              label="Email"
+              type="email"
+              value={form.email}
+              onChange={set("email")}
+              disabled={!creating && guarded}
+              className={!creating && guarded ? "cursor-not-allowed opacity-60" : ""}
+              hint={!creating && guarded ? "Password links go here, so it cannot change. For another address, create a new account and deactivate this one." : null}
+              required
+            />
             <Input label="Phone" value={form.phone} onChange={set("phone")} />
             {creating ? (
               <>
-                <Input
-                  label="Initial password"
-                  type="password"
-                  value={form.password}
-                  onChange={set("password")}
-                  hint="At least 6 characters with a digit."
-                  required
+                {guarded ? null : (
+                  <Input
+                    label="Initial password"
+                    type="password"
+                    value={form.password}
+                    onChange={set("password")}
+                    hint="At least 6 characters with a digit."
+                    required
+                  />
+                )}
+                <Select
+                  label="Role"
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value, duty: "" })}
+                  options={roleNames.map((r) => ({ value: r, label: roleLabel(r) }))}
                 />
-                <Select label="Role" value={form.role} onChange={set("role")} options={roleNames.map((r) => ({ value: r, label: roleLabel(r) }))} />
               </>
             ) : null}
             {effectiveRole !== "Student" ? (
@@ -356,6 +461,13 @@ export default function UsersPage() {
                 placeholder={institutions.data ? "Search institution…" : "Loading…"}
               />
             ) : null}
+            {creating && effectiveRole === "Admin" ? (
+              <DutySelect
+                value={form.duty}
+                onChange={set("duty")}
+                hint="Change it later from the menu of the account."
+              />
+            ) : null}
             {effectiveRole === "Mentor" ? (
               <Select
                 label="Department"
@@ -366,6 +478,8 @@ export default function UsersPage() {
               />
             ) : null}
           </div>
+
+          {creating && guarded ? <ApprovalNote /> : null}
 
           {effectiveRole === "Student" ? (
             <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
@@ -430,6 +544,33 @@ export default function UsersPage() {
           </Button>
         </div>
       </Modal>
+
+      <Modal
+        open={modal?.mode === "duty"}
+        onClose={() => setModal(null)}
+        title={`Change the duty of ${modal?.user?.fullName || ""}`}
+        description="Applies at once, also where this person is signed in now."
+        size="sm"
+      >
+        <div className="space-y-4">
+          <DutySelect value={duty} onChange={(e) => setDuty(e.target.value)} />
+          {error ? (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setModal(null)}>
+              Cancel
+            </Button>
+            <Button onClick={saveDuty} disabled={busy || !duty || duty === modal?.user?.duty}>
+              Change duty
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {link ? <PasswordLinkDialog account={link.account} url={link.url} onClose={() => setLink(null)} /> : null}
     </div>
   );
 }

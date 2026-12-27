@@ -10,28 +10,30 @@ import { SP, STIPEND_TONE } from "@/lib/softskillPermissions";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { ErrorText } from "../../_components/ui";
 import { renderClauses } from "@/components/ui/clauseText";
-import { PayModal, PaymentDetails, PayoutTo } from "@/components/domain/Payout";
+import { ApprovedBy, PayModal, PaymentDetails, PaymentSteps, PayoutTo, SendBackModal } from "@/components/domain/Payout";
 
-const STATUSES = ["Ready to pay", "Withheld", "Paid", "Not eligible", "Awaiting assessment"];
+const STATUSES = ["Awaiting approval", "Ready to pay", "Withheld", "Paid", "Not eligible", "Awaiting assessment"];
 
 /**
  * cl.10: one stipend per trainee per month passed. The finance section checks attendance, conduct and discipline,
- * then pays (a slip is issued) or withholds with a reason.
+ * one account approves (or withholds with a reason) and a different account pays, which issues a slip.
  */
-export function StipendsTab({ setup }) {
+export function StipendsTab() {
   const { can } = useSession();
   const batches = useApiQuery("/softskill/batches");
   // A notification link (?batch=3) opens filtered to that batch.
   const linkedBatch = useSearchParams().get("batch");
   const [batchId, setBatchId] = useState(linkedBatch || "all");
-  const [status, setStatus] = useState("Ready to pay");
+  const [status, setStatus] = useState(can(SP.stipendApprove) ? "Awaiting approval" : "Ready to pay");
   const list = useApiQuery(`/softskill/stipends${qs({ batchId, status })}`);
   const { run, busy } = useAction();
   const [withholding, setWithholding] = useState(null);
   const [paying, setPaying] = useState(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+  const [returning, setReturning] = useState(null);
   const pay = can(SP.stipendPay);
+  const approve = can(SP.stipendApprove);
 
   const act = async (r, path, body, ok) => {
     const res = await run(() => api.post(`/softskill/stipends/${r.traineeId}/${r.no}/${path}`, body), ok);
@@ -57,7 +59,8 @@ export function StipendsTab({ setup }) {
   };
 
   if (list.error) return <ErrorState title="Could not load stipends" description={list.error.message} action={<Button onClick={list.reload}>Try again</Button>} />;
-  const total = (list.data || []).filter((r) => r.status === "Ready to pay").reduce((n, r) => n + r.amount, 0);
+  const total = (s) => (list.data || []).filter((r) => r.status === s).reduce((n, r) => n + r.amount, 0);
+  const [toApprove, toPay] = [total("Awaiting approval"), total("Ready to pay")];
 
   return (
     <div className="space-y-4">
@@ -71,15 +74,28 @@ export function StipendsTab({ setup }) {
         <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: "all", label: "All" }, ...STATUSES.map((s) => ({ value: s, label: s }))]} />
       </div>
       <p className="text-sm text-secondary">
-        {formatCurrency(setup.policy.monthlyStipend)} for each month passed; a failed month earns nothing and several tests in one month earn one stipend <ClauseInfo scheme="softskill" clause="cl.10 গ, ঘ" />.
-        {total ? ` Ready to pay on this page: ${formatCurrency(total)}.` : ""}
+        The stipend is set on each batch and earned for each month passed; a failed month earns nothing and several tests in one month earn one stipend <ClauseInfo scheme="softskill" clause="cl.10 গ, ঘ" />.
+        {" "}One account approves, a different one pays.
+        {toApprove ? ` To approve on this page: ${formatCurrency(toApprove)}.` : ""}
+        {toPay ? ` Ready to pay on this page: ${formatCurrency(toPay)}.` : ""}
       </p>
       <DataTable
         emptyMessage={list.data ? "Nothing here." : "Loading…"}
         rows={list.data || []}
+        getRowKey={(r) => `${r.traineeId}-${r.no}`}
         columns={[
-          { key: "who", label: "Trainee", render: (r) => <span className="font-medium">{r.student}</span> },
-          { key: "uni", label: "University group", render: (r) => `${r.university} · ${r.batchCode}` },
+          {
+            key: "who",
+            label: "Trainee",
+            render: (r) => (
+              <div>
+                <p className="font-medium">{r.student}</p>
+                <p className="text-xs text-secondary">
+                  {r.university} · {r.batchCode}
+                </p>
+              </div>
+            ),
+          },
           { key: "no", label: "Month", render: (r) => r.no },
           { key: "marks", label: "Marks", render: (r) => (r.marks != null ? `${r.marks}/${r.maxMarks}` : "—") },
           { key: "att", label: "Month attendance", render: (r) => `${r.monthAttendancePct}%` },
@@ -95,8 +111,9 @@ export function StipendsTab({ setup }) {
                     {r.slipNumber} · {formatDate(r.paidAt)} · {r.paidBy}
                   </p>
                 ) : null}
+                <ApprovedBy approval={r.approval} />
                 {r.status === "Paid" ? <PaymentDetails payment={r.payment} className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-secondary" /> : null}
-                {r.status === "Ready to pay" ? (
+                {["Awaiting approval", "Ready to pay"].includes(r.status) ? (
                   <div className="mt-1">
                     <PayoutTo value={r.payoutTo} />
                   </div>
@@ -109,26 +126,30 @@ export function StipendsTab({ setup }) {
             key: "act",
             label: "",
             render: (r) =>
-              pay ? (
-                <div className="flex gap-1.5">
-                  {r.status === "Ready to pay" ? (
+              pay || approve ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {["Awaiting approval", "Ready to pay"].includes(r.status) ? (
                     <>
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          setPaying({
-                            row: r,
-                            payeeId: r.payeeId,
-                            payeeName: r.student,
-                            amount: r.amount,
-                            title: `Month ${r.no} stipend · ${r.university} · ${r.batchCode}`,
-                            okMessage: `Paid month ${r.no} to ${r.student}`,
-                          })
+                      <PaymentSteps
+                        status={r.status}
+                        approval={r.approval}
+                        busy={busy}
+                        onApprove={approve ? () => act(r, "approve", {}, `Approved month ${r.no} for ${r.student}`) : null}
+                        onPay={
+                          pay
+                            ? () =>
+                                setPaying({
+                                  row: r,
+                                  payeeId: r.payeeId,
+                                  payeeName: r.student,
+                                  amount: r.amount,
+                                  title: `Month ${r.no} stipend · ${r.university} · ${r.batchCode}`,
+                                  okMessage: `Paid month ${r.no} to ${r.student}`,
+                                })
+                            : null
                         }
-                      >
-                        Pay
-                      </Button>
+                        onSendBack={() => setReturning({ row: r, title: `Month ${r.no} stipend · ${r.student}` })}
+                      />
                       <Button size="sm" variant="ghost" onClick={() => (setError(""), setWithholding(r))}>
                         Withhold
                       </Button>
@@ -143,6 +164,14 @@ export function StipendsTab({ setup }) {
               ) : null,
           },
         ]}
+      />
+      <SendBackModal
+        target={returning}
+        onClose={() => setReturning(null)}
+        onSubmit={async (reason) => {
+          await api.post(`/softskill/stipends/${returning.row.traineeId}/${returning.row.no}/send-back`, { reason });
+          list.reload();
+        }}
       />
       <PayModal target={paying} onClose={() => setPaying(null)} onSubmit={(form) => payStipend(paying.row, form)} />
       <Modal open={Boolean(withholding)} onClose={() => setWithholding(null)} title={`Withhold month ${withholding?.no || ""} for ${withholding?.student || ""}`} description={<>After checking attendance, conduct and discipline. <ClauseInfo scheme="softskill" clause="cl.10 খ" /></>}>

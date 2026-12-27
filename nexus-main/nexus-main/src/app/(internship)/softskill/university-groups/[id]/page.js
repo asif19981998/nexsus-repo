@@ -423,6 +423,7 @@ function LeaveTab({ d, onChange }) {
       <DataTable
         emptyMessage="No leave requests."
         rows={d.leaveRequests}
+        getRowKey={(l) => l.attendanceId}
         columns={[
           { key: "who", label: "Trainee", render: (l) => <span className="font-medium">{l.student}</span> },
           { key: "when", label: "Session", render: (l) => `${formatDate(l.date)} · ${l.topic}` },

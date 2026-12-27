@@ -2,6 +2,7 @@ using Nexus.Application.Data;
 using Nexus.Application.Dtos.Internships;
 using Nexus.Application.Dtos.SoftSkills;
 using Nexus.Application.Rules;
+using Nexus.Application.Security;
 using Nexus.Application.Services.Common;
 using Nexus.BuildingBlocks.Exceptions;
 using Nexus.Domain.Entities.SoftSkills;
@@ -9,7 +10,7 @@ using Nexus.Domain.Enums;
 
 namespace Nexus.Application.Services.SoftSkills;
 
-/// <summary>cl.9: the Commission screens applications and selects trainees, up to each university's seats (cl.6 ক).</summary>
+/// <summary>cl.9: the Commission (for its own batches, the institution) screens applications and selects trainees, up to each university's seats (cl.6 ক).</summary>
 public interface ISoftSkillApplicationAdminService
 {
     Task<List<SoftSkillApplicationListItemDto>> ListAsync(long? batchId, long? universityGroupId, string? status);
@@ -22,7 +23,7 @@ public interface ISoftSkillApplicationAdminService
 }
 
 public sealed class SoftSkillApplicationAdminService(
-    IUnitOfWork uow, IAuditService audit, INotificationService notify, SoftSkillWorkflow workflow) : ISoftSkillApplicationAdminService
+    IUnitOfWork uow, INotificationService notify, SoftSkillWorkflow workflow, IInstitutionScope scope) : ISoftSkillApplicationAdminService
 {
     private static readonly ApplicationStatus[] Selectable = [ApplicationStatus.Submitted, ApplicationStatus.Shortlisted, ApplicationStatus.Waitlisted];
     private static readonly ApplicationStatus[] Rejectable = [.. Selectable, ApplicationStatus.Selected];
@@ -35,7 +36,7 @@ public sealed class SoftSkillApplicationAdminService(
             if (!StatusLabels.TryParseApplication(status, out var parsed)) throw new BadRequestException("Unknown application status.");
             s = parsed;
         }
-        var apps = await uow.SoftSkillApplications.ListAsync(batchId, universityGroupId, s);
+        var apps = await uow.SoftSkillApplications.ListAsync(batchId, universityGroupId, s, await scope.IdAsync());
         return apps.OrderByDescending(a => a.AppliedAt).ThenByDescending(a => a.Id).Select(SoftSkillMapper.ListItem).ToList();
     }
 
@@ -46,7 +47,6 @@ public sealed class SoftSkillApplicationAdminService(
         var app = await LoadAsync(id);
         if (app.Status != ApplicationStatus.Submitted) throw new BadRequestException("Only submitted applications can be shortlisted.");
         workflow.SetStatus(app, ApplicationStatus.Shortlisted, "Shortlisted after document check");
-        await audit.LogAsync("softskill.application.shortlist", "SoftSkillApplication", id, "Shortlisted");
         await notify.NotifyAsync(app.StudentId, "You are shortlisted", $"Your application to {app.Batch.Name} passed the first check.", Links.SoftSkillStudent);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
@@ -58,7 +58,6 @@ public sealed class SoftSkillApplicationAdminService(
         if (!Selectable.Contains(app.Status)) throw new BadRequestException("Record a screening score only before selection.");
         if (r.Score is not { } score || score < 0 || score > 100) throw new BadRequestException("Score must be between 0 and 100.");
         app.ScreeningScore = score;
-        await audit.LogAsync("softskill.application.score", "SoftSkillApplication", id, $"Screening score {score}");
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
@@ -77,7 +76,6 @@ public sealed class SoftSkillApplicationAdminService(
         var running = app.Batch.Status == BatchStatus.Running;
         app.Trainee ??= new SoftSkillTrainee { UniversityGroupId = app.UniversityGroupId };
         workflow.SetStatus(app, running ? ApplicationStatus.Active : ApplicationStatus.Selected, running ? "Selected; joined the running training" : "Selected for the batch");
-        await audit.LogAsync("softskill.application.select", "SoftSkillApplication", id, $"Selected for {app.Batch.Code} at {app.UniversityGroup.University.Name}");
         await notify.NotifyAsync(app.StudentId, "You are selected",
             $"Congratulations. You are selected for {app.Batch.Name} at {app.UniversityGroup.University.Name}, starting {app.Batch.StartDate:dd MMM yyyy}.", Links.SoftSkillStudent);
         await uow.SaveChangesAsync();
@@ -89,7 +87,6 @@ public sealed class SoftSkillApplicationAdminService(
         var app = await LoadAsync(id);
         if (app.Status is not (ApplicationStatus.Submitted or ApplicationStatus.Shortlisted)) throw new BadRequestException("Only submitted or shortlisted applications can be waitlisted.");
         workflow.SetStatus(app, ApplicationStatus.Waitlisted, "Waitlisted — seats full");
-        await audit.LogAsync("softskill.application.waitlist", "SoftSkillApplication", id, "Waitlisted");
         await notify.NotifyAsync(app.StudentId, "You are on the waiting list", "A seat will be offered if one opens at your university.", Links.SoftSkillStudent);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
@@ -103,14 +100,16 @@ public sealed class SoftSkillApplicationAdminService(
         if (string.IsNullOrWhiteSpace(reason)) throw new BadRequestException("Give a reason for the rejection.");
         app.RejectionReason = reason;
         workflow.SetStatus(app, ApplicationStatus.Rejected, reason);
-        await audit.LogAsync("softskill.application.reject", "SoftSkillApplication", id, reason);
         await notify.NotifyAsync(app.StudentId, "Application update", "Your Soft Skill application was not successful.", Links.SoftSkillStudent);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
 
-    private async Task<SoftSkillApplication> LoadAsync(long id) =>
-        await uow.SoftSkillApplications.GetDetailAsync(id) ?? throw new NotFoundException("Application", id);
+    private async Task<SoftSkillApplication> LoadAsync(long id)
+    {
+        var app = await uow.SoftSkillApplications.GetDetailAsync(id);
+        return app is not null && await scope.CoversAsync(app.Batch.InstitutionId) ? app : throw new NotFoundException("Application", id);
+    }
 
     private async Task<SoftSkillApplicationDto> DetailAsync(SoftSkillApplication app) =>
         SoftSkillMapper.Application(app, await SoftSkillMapper.AttachedAsync(uow, Modules.SoftSkill, app.Id));

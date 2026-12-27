@@ -3,6 +3,7 @@ using Nexus.Application.Dtos.Documents;
 using Nexus.Application.Rules;
 using Nexus.Application.Security;
 using Nexus.Domain.Entities.Documents;
+using Nexus.Domain.Entities.Identity;
 using Nexus.Domain.Enums;
 
 namespace Nexus.Application.Services.Documents;
@@ -14,6 +15,9 @@ public interface IRequirementService
 
     /// <summary>One programme's checklist for a person, against their library as it is now.</summary>
     Task<ModuleChecklistDto> GetChecklistAsync(string module, long userId);
+
+    /// <summary>One programme's checklist for many people, by user id. Each user needs their educations loaded.</summary>
+    Task<Dictionary<long, ModuleChecklistDto>> GetChecklistsAsync(string module, IReadOnlyCollection<User> users);
 }
 
 /// <summary>
@@ -51,6 +55,14 @@ public sealed class RequirementService(IUnitOfWork uow, ICurrentUserService me, 
     public async Task<ModuleChecklistDto> GetChecklistAsync(string module, long userId) =>
         Build(module, await uow.Documents.ListRequirementsAsync(module), await LoadAsync(userId));
 
+    public async Task<Dictionary<long, ModuleChecklistDto>> GetChecklistsAsync(string module, IReadOnlyCollection<User> users)
+    {
+        var requirements = await uow.Documents.ListRequirementsAsync(module);
+        var docs = (await uow.Documents.ListCurrentForUsersAsync(users.Select(u => u.Id).ToList())).ToLookup(d => d.UserId);
+        return users.ToDictionary(u => u.Id, u => Build(module, requirements,
+            new Context(docs[u.Id].ToDictionary(d => d.DocumentTypeId), AcademicRules.IsGraduated(u.MainEducation()))));
+    }
+
     private sealed record Context(IReadOnlyDictionary<long, UserDocument> ByType, bool Graduated);
 
     private async Task<Context> LoadAsync(long userId)
@@ -71,8 +83,9 @@ public sealed class RequirementService(IUnitOfWork uow, ICurrentUserService me, 
                 // Prefer a verified document, then any that is not rejected.
                 var docs = lines.Select(r => c.ByType.GetValueOrDefault(r.DocumentTypeId)).OfType<UserDocument>().Where(d => d.Status != DocumentStatus.Rejected).ToList();
                 var doc = docs.FirstOrDefault(d => d.Status == DocumentStatus.Verified) ?? docs.FirstOrDefault();
-                // A university-issued document counts only once it is verified; any other counts once uploaded.
-                var met = docs.Any(d => d.Status == DocumentStatus.Verified || !d.DocumentType.ReviewedByInstitution);
+                // A student's document counts only once it is verified. A trainer's counts once uploaded: the Commission
+                // checks it while it reviews the registration.
+                var met = docs.Any(d => d.Status == DocumentStatus.Verified || !d.DocumentType.ReviewedByInstitution || module == Modules.SoftSkillTrainer);
                 var first = lines[0];
                 return new ChecklistRowDto(
                     g.Key,

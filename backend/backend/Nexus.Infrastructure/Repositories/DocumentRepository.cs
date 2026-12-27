@@ -17,6 +17,13 @@ public class DocumentRepository(NexusDbContext ctx) : BaseRepository<UserDocumen
             .OrderBy(d => d.DocumentType.Category).ThenBy(d => d.DocumentType.SortOrder)
             .ToListAsync();
 
+    public Task<List<UserDocument>> ListCurrentForUsersAsync(IReadOnlyCollection<long> userIds) =>
+        Set.AsNoTracking()
+            .Include(d => d.DocumentType)
+            .Include(d => d.ReviewerInstitution)
+            .Where(d => userIds.Contains(d.UserId) && d.IsCurrent)
+            .ToListAsync();
+
     public Task<UserDocument?> GetCurrentTrackedAsync(long userId, long documentTypeId) =>
         Set.FirstOrDefaultAsync(d => d.UserId == userId && d.DocumentTypeId == documentTypeId && d.IsCurrent);
 
@@ -27,8 +34,13 @@ public class DocumentRepository(NexusDbContext ctx) : BaseRepository<UserDocumen
             .OrderBy(r => r.Module).ThenBy(r => r.SortOrder).ThenBy(r => r.Id)
             .ToListAsync();
 
-    public Task<bool> IsAttachedAsync(long userDocumentId) =>
-        Ctx.ApplicationDocuments.AnyAsync(a => a.UserDocumentId == userDocumentId);
+    public Task<bool> IsAttachedAsync(long userDocumentId) => Ctx.ApplicationDocuments.AnyAsync(a => a.UserDocumentId == userDocumentId);
+
+    public Task<bool> IsAttachedToAsync(long userDocumentId, IReadOnlyCollection<string> modules, long? institutionId) =>
+        Ctx.ApplicationDocuments.AnyAsync(a => a.UserDocumentId == userDocumentId && modules.Contains(a.Module) && (institutionId == null
+            || (a.Module == Modules.Internship && Ctx.InternshipApplications.Any(app => app.Id == a.ApplicationId && app.Batch.InstitutionId == institutionId))
+            || (a.Module == Modules.SoftSkill && Ctx.SoftSkillApplications.Any(app => app.Id == a.ApplicationId && app.Batch.InstitutionId == institutionId))
+            || (a.Module == Modules.SoftSkillTrainer && Ctx.SoftSkillTrainers.Any(t => t.Id == a.ApplicationId && t.UniversityId == institutionId))));
 
     public async Task<bool> IsAttachedToLiveApplicationAsync(long userDocumentId, IReadOnlyCollection<ApplicationStatus> liveStatuses)
     {
@@ -51,19 +63,24 @@ public class DocumentRepository(NexusDbContext ctx) : BaseRepository<UserDocumen
     // ---------- institution review ----------
 
     /// <summary>Institutions that can review now: active, with an active account holding the review permission.</summary>
-    private IQueryable<long> ReviewingInstitutionIds() =>
-        from u in Ctx.Users
+    private IQueryable<long> ReviewingInstitutionIds()
+    {
+        var duties = Duties.With(Roles.Institution, Permissions.InstitutionDocumentsReview);
+        return from u in Ctx.Users
         join ur in Ctx.UserRoles on u.Id equals ur.UserId
         join rp in Ctx.RolePermissions on ur.RoleId equals rp.RoleId
         where u.IsActive && u.InstitutionId != null && rp.Permission.Code == Permissions.InstitutionDocumentsReview
+              && duties.Contains(u.Duty)
               && Ctx.Universities.Any(x => x.Id == u.InstitutionId && x.IsActive)
         select u.InstitutionId!.Value;
+    }
 
     public Task<long?> InstitutionReviewerForAsync(long userId)
     {
         var reviewing = ReviewingInstitutionIds();
         return Ctx.Educations
-            .Where(e => e.UserId == userId && e.IsMain && e.UniversityId != null && reviewing.Contains(e.UniversityId!.Value))
+            .Where(e => e.UserId == userId && e.IsMain && e.UniversityId != null && reviewing.Contains(e.UniversityId!.Value)
+                && Ctx.StudentProfiles.Any(p => p.UserId == userId))
             .Select(e => e.UniversityId)
             .FirstOrDefaultAsync();
     }
@@ -77,10 +94,20 @@ public class DocumentRepository(NexusDbContext ctx) : BaseRepository<UserDocumen
             q = q.Where(d => d.ReviewerInstitutionId == iid || Ctx.Educations.Any(e => e.UserId == d.UserId && e.IsMain && e.UniversityId == iid));
         return q.ExecuteUpdateAsync(set => set.SetProperty(d => d.ReviewerInstitutionId, d =>
             Ctx.Educations
-                .Where(e => e.UserId == d.UserId && e.IsMain && e.UniversityId != null && reviewing.Contains(e.UniversityId!.Value))
+                .Where(e => e.UserId == d.UserId && e.IsMain && e.UniversityId != null && reviewing.Contains(e.UniversityId!.Value)
+                    && Ctx.StudentProfiles.Any(p => p.UserId == e.UserId))
                 .Select(e => e.UniversityId)
                 .FirstOrDefault()));
     }
+
+    public Task<int> ReopenAcademicAsync(long userId) =>
+        Set.Where(d => d.UserId == userId && d.IsCurrent && d.Status == DocumentStatus.Verified
+                && d.DocumentType.ReviewedByInstitution && d.DocumentType.Category == DocumentCategory.Academic)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(d => d.Status, DocumentStatus.Submitted)
+                .SetProperty(d => d.ReviewedAt, (DateTime?)null)
+                .SetProperty(d => d.ReviewedById, (long?)null)
+                .SetProperty(d => d.ReviewedByName, (string?)null));
 
     public Task<Dictionary<long, int>> CountWaitingByInstitutionAsync() =>
         Set.Where(d => d.IsCurrent && d.Status == DocumentStatus.Submitted && d.ReviewerInstitutionId != null)

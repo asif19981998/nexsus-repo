@@ -8,11 +8,11 @@ import { HONORARIUM_KIND, SP } from "@/lib/softskillPermissions";
 import { formatCurrency } from "@/lib/formatters";
 import { Card, ErrorText } from "../../_components/ui";
 import { HonorariumTable, honorariumTotals } from "../../_components/oversight";
-import { PayModal } from "@/components/domain/Payout";
+import { PayModal, SendBackModal } from "@/components/domain/Payout";
 
 /**
  * cl.17: honoraria of trainers (per session held), coordinators (per university group, after the final report) and monitors
- * (per visit reported), at rates set from the government's notices. Paying fixes the amount and issues a slip.
+ * (per visit reported), at rates set from the government's notices. One account approves the amount, a different one pays it and a slip is issued.
  */
 export function HonorariumTab() {
   const { can } = useSession();
@@ -22,6 +22,12 @@ export function HonorariumTab() {
   const [kind, setKind] = useState("all");
   const list = useApiQuery(`/softskill/honoraria${qs({ batchId, status, kind })}`);
   const [paying, setPaying] = useState(null);
+  const [returning, setReturning] = useState(null);
+  const { run, busy } = useAction();
+  const step = (h, name, body) => api.post(`/softskill/honoraria/${h.kind}/${h.sourceId}/${name}`, body);
+  const approve = async (h) => {
+    if (await run(() => step(h, "approve"), `Approved ${formatCurrency(h.amount)} for ${h.person.name}`)) list.reload();
+  };
 
   const pay = (h) =>
     setPaying({
@@ -45,7 +51,7 @@ export function HonorariumTab() {
   return (
     <div className="space-y-5">
       {can(SP.honorariumRates) ? <RatesCard onSaved={list.reload} /> : null}
-      <Card title="Honoraria" description={`On this page: paid ${formatCurrency(totals.paid)}, due ${formatCurrency(totals.due)}.`}>
+      <Card title="Honoraria" description={`On this page: paid ${formatCurrency(totals.paid)}, due ${formatCurrency(totals.due)}. One account approves, a different one pays.`}>
         <div className="grid gap-3 sm:grid-cols-3">
           <Select
             label="Batch"
@@ -57,7 +63,7 @@ export function HonorariumTab() {
             label="Status"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            options={["all", "Due", "Rate not set", "Paid"].map((s) => ({ value: s, label: s === "all" ? "All" : s }))}
+            options={["all", "Awaiting approval", "Ready to pay", "Rate not set", "Paid"].map((s) => ({ value: s, label: s === "all" ? "All" : s }))}
           />
           <Select
             label="For"
@@ -66,8 +72,23 @@ export function HonorariumTab() {
             options={[{ value: "all", label: "All" }, ...Object.entries(HONORARIUM_KIND).map(([value, label]) => ({ value, label }))]}
           />
         </div>
-        <HonorariumTable rows={list.data} onPay={can(SP.honorariumPay) ? pay : null} emptyMessage={list.data ? "Nothing here." : "Loading…"} />
+        <HonorariumTable
+          rows={list.data}
+          busy={busy}
+          onApprove={can(SP.honorariumApprove) ? approve : null}
+          onPay={can(SP.honorariumPay) ? pay : null}
+          onSendBack={(h) => setReturning({ row: h, title: `${h.person.name} · ${h.university}` })}
+          emptyMessage={list.data ? "Nothing here." : "Loading…"}
+        />
       </Card>
+      <SendBackModal
+        target={returning}
+        onClose={() => setReturning(null)}
+        onSubmit={async (reason) => {
+          await step(returning.row, "send-back", { reason });
+          list.reload();
+        }}
+      />
       <PayModal target={paying} onClose={() => setPaying(null)} onSubmit={(form) => submit(paying.row, form)} />
     </div>
   );

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Nexus.Domain.Entities.Setup;
+using Nexus.Domain.Enums;
 
 namespace Nexus.Domain.Entities.Identity;
 
@@ -22,7 +23,16 @@ public class User : IdentityUser<long>
     public long? InstitutionId { get; set; }
     public University? Institution { get; set; }
 
+    /// <summary>What the person does. Admin accounts always have one, Institution accounts are always Head, the others have none.</summary>
+    public Duty? Duty { get; set; }
+
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// A new Admin or Institution account that a second person has not approved yet; <see cref="CreatedById"/> asked for it.
+    /// It has no password and stays inactive until then.
+    /// </summary>
+    public bool AwaitingApproval { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public long? CreatedById { get; set; }

@@ -75,7 +75,13 @@ public class SoftSkillHonorarium : IPaymentRecord
     public SoftSkillUniversityGroup UniversityGroup { get; set; } = default!;
 
     public int Amount { get; set; }
-    public DateTime PaidAt { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+    public long? ApprovedById { get; set; }
+    public string? ApprovedByName { get; set; }
+    public int? ApprovedAmount { get; set; }
+
+    /// <summary>Null while the row is approved but not paid.</summary>
+    public DateTime? PaidAt { get; set; }
     public long? PaidById { get; set; }
     public string? PaidByName { get; set; }
     public required string SlipNumber { get; set; }

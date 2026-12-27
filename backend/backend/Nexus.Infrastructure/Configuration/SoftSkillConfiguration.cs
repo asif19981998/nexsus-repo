@@ -51,6 +51,8 @@ public class SoftSkillBatchConfiguration : IEntityTypeConfiguration<SoftSkillBat
         b.Property(x => x.Name).HasMaxLength(100).IsRequired();
         b.Property(x => x.Note).HasMaxLength(1000);
         b.Property(x => x.OverrideReason).HasMaxLength(1000);
+        b.Property(x => x.MonthlyStipend).HasPrecision(18, 2);
+        b.HasOne(x => x.Institution).WithMany().HasForeignKey(x => x.InstitutionId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.Year, x.Status });
     }
 }

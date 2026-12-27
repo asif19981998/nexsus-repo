@@ -2,8 +2,8 @@
 // Every call sends the JWT from the auth store; a 401 signs the user out.
 import { useAuthStore } from "@/store/useAuthStore";
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080").replace(/\/$/, "");
-// export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "www.ugc-student-api.website-link.info").replace(/\/$/, "");
+// export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080").replace(/\/$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "www.ugc-student-api.website-link.info").replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(message, status, body) {

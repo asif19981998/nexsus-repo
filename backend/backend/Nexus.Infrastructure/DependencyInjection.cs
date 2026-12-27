@@ -42,10 +42,11 @@ public static class DependencyInjection
             })
             .AddRoles<Role>()
             .AddEntityFrameworkStores<NexusDbContext>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<FirstPasswordTokenProvider>(PasswordLinks.FirstPasswordProvider);
 
         // Password-reset links (emailed by "Forgot password") stop working after 30 minutes.
-        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromMinutes(30));
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = PasswordLinks.ResetLifespan);
 
         // Email: queued in the EmailMessages table, sent in the background over SMTP.
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
@@ -72,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<ISoftSkillTraineeRepository, SoftSkillTraineeRepository>();
         services.AddScoped<ISoftSkillVisitRepository, SoftSkillVisitRepository>();
         services.AddScoped<ISoftSkillHonorariumRepository, SoftSkillHonorariumRepository>();
+        services.AddScoped<IExchangeProposalRepository, ExchangeProposalRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddScoped<DatabaseSeeder>();

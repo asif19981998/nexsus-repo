@@ -9,7 +9,7 @@ import { HONORARIUM_KIND, HONORARIUM_TONE, VISIT_TONE } from "@/lib/softskillPer
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { ErrorText, today } from "./ui";
 import { renderClauses } from "@/components/ui/clauseText";
-import { PaymentDetails, PayoutTo } from "@/components/domain/Payout";
+import { ApprovedBy, PaymentDetails, PaymentSteps, PayoutTo } from "@/components/domain/Payout";
 
 /** The four cl.14 (ঘ) ratings a monitor gives, each 1–5. */
 export const RATINGS = [
@@ -114,12 +114,14 @@ export function VisitReportModal({ visit, onClose, onSaved }) {
   );
 }
 
-/** Honorarium rows (cl.17). `onPay` shows the Pay button on rows that are due. */
-export function HonorariumTable({ rows, onPay, busy, showPerson = true, emptyMessage = "No honorarium yet." }) {
+/** Honorarium rows (cl.17). `onApprove` and `onPay` show the buttons of the two payment steps to staff who may do them. */
+export function HonorariumTable({ rows, onApprove, onPay, onSendBack, busy, showPerson = true, emptyMessage = "No honorarium yet." }) {
+  const staff = Boolean(onApprove || onPay);
   return (
     <DataTable
       emptyMessage={emptyMessage}
       rows={rows || []}
+      getRowKey={(r) => `${r.kind}-${r.sourceId}-${r.person.id}`}
       columns={[
         ...(showPerson
           ? [
@@ -128,21 +130,22 @@ export function HonorariumTable({ rows, onPay, busy, showPerson = true, emptyMes
                 label: "Person",
                 render: (h) => (
                   <span>
-                    <span className="font-medium">{h.person.name}</span> <span className="text-xs text-secondary">{h.role}</span>
+                    <span className="font-medium">{h.person.name}</span>
+                    <span className="block text-xs text-secondary">{HONORARIUM_KIND[h.kind] || h.kind}</span>
                   </span>
                 ),
               },
             ]
           : []),
-        { key: "kind", label: "For", render: (h) => HONORARIUM_KIND[h.kind] || h.kind },
+        ...(showPerson ? [] : [{ key: "kind", label: "For", render: (h) => HONORARIUM_KIND[h.kind] || h.kind }]),
         {
           key: "what",
           label: "Details",
           render: (h) => (
-            <span>
+            <span className="block max-w-64 whitespace-normal">
               {renderClauses(h.description)}
               <span className="block text-xs text-secondary">
-                {h.university} · {h.batchCode} · {formatDate(h.date)}
+                {h.batchCode} · {formatDate(h.date)}
               </span>
             </span>
           ),
@@ -155,8 +158,9 @@ export function HonorariumTable({ rows, onPay, busy, showPerson = true, emptyMes
             <div>
               <Badge tone={HONORARIUM_TONE[h.status] || "slate"}>{h.status}</Badge>
               {h.slipNumber ? <p className="mt-1 text-xs text-secondary">{h.slipNumber}</p> : null}
+              {staff ? <ApprovedBy approval={h.approval} /> : null}
               {h.status === "Paid" ? <PaymentDetails payment={h.payment} className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-secondary" /> : null}
-              {h.status === "Due" && onPay ? (
+              {["Awaiting approval", "Ready to pay"].includes(h.status) && staff ? (
                 <div className="mt-1">
                   <PayoutTo value={h.payoutTo} />
                 </div>
@@ -164,17 +168,21 @@ export function HonorariumTable({ rows, onPay, busy, showPerson = true, emptyMes
             </div>
           ),
         },
-        ...(onPay
+        ...(staff
           ? [
               {
                 key: "act",
                 label: "",
-                render: (h) =>
-                  h.status === "Due" ? (
-                    <Button size="sm" disabled={busy} onClick={() => onPay(h)}>
-                      Pay
-                    </Button>
-                  ) : null,
+                render: (h) => (
+                  <PaymentSteps
+                    status={h.status}
+                    approval={h.approval}
+                    busy={busy}
+                    onApprove={onApprove ? () => onApprove(h) : null}
+                    onPay={onPay ? () => onPay(h) : null}
+                    onSendBack={() => onSendBack(h)}
+                  />
+                ),
               },
             ]
           : []),
@@ -183,8 +191,8 @@ export function HonorariumTable({ rows, onPay, busy, showPerson = true, emptyMes
   );
 }
 
-/** Totals for a list of honoraria: what was paid and what is still due. */
+/** Totals for a list of honoraria: what was paid and what is still due (approved or not). */
 export function honorariumTotals(rows) {
   const sum = (s) => (rows || []).filter((h) => h.status === s).reduce((n, h) => n + h.amount, 0);
-  return { paid: sum("Paid"), due: sum("Due") };
+  return { paid: sum("Paid"), due: sum("Awaiting approval") + sum("Ready to pay") };
 }

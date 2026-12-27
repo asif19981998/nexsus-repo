@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Circle, GraduationCap, Lock, ShieldAlert, ShieldCheck, Star } from "lucide-react";
-import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, Modal, RadioGroup, SearchSelect, Select } from "@/components/ui";
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Input, SearchSelect } from "@/components/ui";
 import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { LuxuryLoader } from "@/components/brand/LuxuryLoader";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
@@ -13,25 +13,8 @@ import { SP, TRAINER_TONE } from "@/lib/softskillPermissions";
 import { formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/cn";
 import { renderClauses } from "@/components/ui/clauseText";
+import { EMPTY_EDUCATION, EducationModal, LEVEL_LABEL, TERTIARY, monthLabel, toForm } from "@/components/domain/EducationForm";
 import { PayoutAccountSection } from "@/components/domain/Payout";
-
-const LEVELS = [
-  { value: "Ssc", label: "SSC or equivalent" },
-  { value: "Hsc", label: "HSC or equivalent" },
-  { value: "Diploma", label: "Diploma" },
-  { value: "Bachelor", label: "Bachelor's degree" },
-  { value: "Master", label: "Master's degree" },
-  { value: "Doctorate", label: "Doctorate" },
-];
-const LEVEL_LABEL = Object.fromEntries(LEVELS.map((l) => [l.value, l.label]));
-const TERTIARY = ["Bachelor", "Master", "Doctorate"];
-const STATUSES = [
-  { value: "Studying", label: "Still studying" },
-  { value: "Completed", label: "Completed (result published)" },
-];
-const YEARS = [1, 2, 3, 4, 5, 6].map((y) => ({ value: String(y), label: `Year ${y}` }));
-const OTHER = "other";
-const EMPTY = { level: "Bachelor", universityId: "", institution: "", programme: "", status: "Studying", currentYear: "", resultMonth: "", result: "", isMain: false };
 
 function Section({ title, description, aside, children }) {
   return (
@@ -55,18 +38,6 @@ function Fact({ label, children }) {
       <dd className="font-medium break-words">{children || "—"}</dd>
     </div>
   );
-}
-
-/** "2026-05" → "May 2026". */
-function monthLabel(value) {
-  if (!value) return null;
-  const [y, m] = value.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-}
-
-function thisMonth() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 /** The person's profile. It belongs to the account, so every programme (internship now, training and jobs later) reads it. */
@@ -103,9 +74,9 @@ export default function MyProfilePage() {
         <div className="lg:col-span-2">
           <Section
             title={<>Education <ClauseInfo scheme="internship" clause="cl.7" note="The UGC Internship's eligibility check reads your main education line." /></>}
-            description="Add each level you studied. Mark your bachelor's degree or higher as the main line: the UGC Internship's eligibility check reads it."
+            description="Add each level you studied. Mark your bachelor's degree or higher as the main line: the UGC Internship's eligibility check reads it. Your institution verifies your documents against it, so changing it sends your academic documents for verification again."
             aside={
-              <Button size="sm" onClick={() => setEditing({ form: { ...EMPTY, isMain: !main } })}>
+              <Button size="sm" onClick={() => setEditing({ form: { ...EMPTY_EDUCATION, isMain: !main } })}>
                 Add education
               </Button>
             }
@@ -193,14 +164,14 @@ export default function MyProfilePage() {
                 )}
                 <span>
                   {p.identityVerified ? (
-                    "The administrator has verified your identity. Every programme accepts it."
+                    "Your identity is verified. Every programme accepts it."
                   ) : (
                     <>
                       Upload your National ID, birth registration or passport in{" "}
                       <Link href="/account/documents" className="font-medium text-nexus-700 hover:underline dark:text-nexus-300">
                         My documents
                       </Link>
-                      . The administrator verifies it once, for every programme.
+                      . Your institution verifies it once, for every programme.
                     </>
                   )}
                 </span>
@@ -432,187 +403,5 @@ function TrainerDocuments() {
         Upload in My documents →
       </Link>
     </Section>
-  );
-}
-
-function toForm(e) {
-  return {
-    level: e.level,
-    universityId: e.universityId ? String(e.universityId) : TERTIARY.includes(e.level) ? OTHER : "",
-    institution: e.institution || "",
-    programme: e.programme || "",
-    status: e.status,
-    currentYear: e.currentYear != null ? String(e.currentYear) : "",
-    resultMonth: e.resultMonth || "",
-    result: e.result || "",
-    isMain: e.isMain,
-  };
-}
-
-/** Same rules as the API, so most mistakes show next to the field before saving. */
-function validate(f) {
-  const e = {};
-  const picked = TERTIARY.includes(f.level) && f.universityId && f.universityId !== OTHER;
-  if (TERTIARY.includes(f.level) && !f.universityId) e.institution = "Choose your university, or “Not on the list”.";
-  else if (!picked && !f.institution.trim()) e.institution = "Institution is required.";
-  if (f.level !== "Ssc" && f.level !== "Hsc" && !f.programme.trim()) e.programme = "Programme or department is required.";
-  const now = thisMonth();
-  if (f.status === "Studying") {
-    if (f.level === "Bachelor" && !f.currentYear) e.currentYear = "Choose your year of study.";
-    if (f.resultMonth && f.resultMonth < now) e.resultMonth = "This month has passed. If the result is out, choose “Completed”.";
-  } else {
-    if (!f.resultMonth) e.resultMonth = "Enter the month the result was published.";
-    else if (f.resultMonth > now) e.resultMonth = "This month is still ahead. If you are still studying, choose “Still studying”.";
-  }
-  return e;
-}
-
-function EducationModal({ id, initial, canBeMain, onClose, onSaved }) {
-  const { run, busy } = useAction();
-  const [form, setForm] = useState(initial);
-  const [errors, setErrors] = useState({});
-  const [error, setError] = useState("");
-  const universities = useApiQuery("/universities");
-
-  const school = form.level === "Ssc" || form.level === "Hsc";
-  const studying = form.status === "Studying";
-  const tertiary = TERTIARY.includes(form.level);
-  const picked = tertiary && form.universityId && form.universityId !== OTHER;
-  const universityOptions = [
-    ...(universities.data || []).map((u) => ({ value: String(u.id), label: u.name, sub: u.shortName, search: u.nameBn || "" })),
-    { value: OTHER, label: "Not on the list", sub: "Type the name yourself" },
-  ];
-
-  const set = (key) => (value) => {
-    setForm((f) => ({ ...f, [key]: value }));
-    if (errors[key]) setErrors((x) => ({ ...x, [key]: undefined }));
-  };
-  const onInput = (key) => (e) => set(key)(e.target.value);
-
-  const save = async (e) => {
-    e.preventDefault();
-    const found = validate(form);
-    setErrors(found);
-    setError("");
-    if (Object.keys(found).length) return;
-    const body = {
-      level: form.level,
-      universityId: picked ? Number(form.universityId) : null,
-      institution: picked ? null : form.institution.trim(),
-      programme: form.programme.trim() || null,
-      status: form.status,
-      currentYear: studying && form.currentYear ? Number(form.currentYear) : null,
-      resultMonth: form.resultMonth || null,
-      result: form.result.trim() || null,
-      isMain: tertiary && form.isMain,
-    };
-    try {
-      const saved = await run(
-        () => (id ? api.put(`/me/educations/${id}`, body) : api.post("/me/educations", body)),
-        id ? "Education updated" : "Education added",
-        {
-          silentError: true,
-        },
-      );
-      if (saved) onSaved(saved);
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  return (
-    <Modal open onClose={onClose} title={id ? "Edit education" : "Add education"} size="lg">
-      <form onSubmit={save} className="space-y-4" noValidate>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Level" value={form.level} onChange={onInput("level")} options={LEVELS} />
-          {tertiary ? (
-            <div className="space-y-1">
-              <p className="text-sm font-medium">University</p>
-              <SearchSelect
-                value={form.universityId}
-                onChange={set("universityId")}
-                options={universityOptions}
-                placeholder={universities.data ? "Search your university…" : "Loading…"}
-              />
-              {errors.institution && !picked && form.universityId !== OTHER ? <p className="text-xs text-danger">{errors.institution}</p> : null}
-              <p className="text-xs text-secondary">The Soft Skill Training is for public universities on this list. <ClauseInfo scheme="softskill" clause="cl.7" /></p>
-            </div>
-          ) : null}
-          {!tertiary || form.universityId === OTHER ? (
-            <Input
-              label={school ? "School or college" : "University or institute"}
-              value={form.institution}
-              onChange={onInput("institution")}
-              error={errors.institution}
-              maxLength={200}
-              required
-            />
-          ) : null}
-          <Input
-            label={school ? "Group" : "Programme / department"}
-            value={form.programme}
-            onChange={onInput("programme")}
-            error={errors.programme}
-            placeholder={school ? "e.g. Science" : "e.g. BSc in Computer Science and Engineering"}
-            maxLength={200}
-            required={!school}
-          />
-          <Input
-            label="Result"
-            value={form.result}
-            onChange={onInput("result")}
-            placeholder={school ? "e.g. GPA 5.00" : "e.g. CGPA 3.62 / 4.00"}
-            maxLength={50}
-          />
-        </div>
-        <RadioGroup label="Status" name="status" options={STATUSES} value={form.status} onChange={set("status")} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          {studying && !school ? (
-            <Select
-              label="Year of study"
-              value={form.currentYear}
-              onChange={onInput("currentYear")}
-              options={YEARS}
-              placeholder="Choose a year"
-              error={errors.currentYear}
-              hint={form.level === "Bachelor" ? "Year 1–2: Soft Skill Training. Year 4: UGC Internship." : undefined}
-            />
-          ) : null}
-          <Input
-            label={studying ? "Expected result month" : "Result published (month)"}
-            type="month"
-            value={form.resultMonth}
-            onChange={onInput("resultMonth")}
-            error={errors.resultMonth}
-            required={!studying}
-            hint={studying ? "Optional." : tertiary ? <>The UGC Internship accepts you for 12 months after this. <ClauseInfo scheme="internship" clause="cl.7 খ, গ" /></> : undefined}
-          />
-        </div>
-        {tertiary && !initial.isMain ? (
-          <label className={cn("flex items-start gap-2 text-sm", !canBeMain && "opacity-60")}>
-            <input type="checkbox" className="mt-0.5" checked={form.isMain} disabled={!canBeMain} onChange={(e) => set("isMain")(e.target.checked)} />
-            <span>
-              Make this my main education
-              <span className="block text-xs text-secondary">
-                {canBeMain ? "The UGC Internship's eligibility check reads the main line." : "Locked while an application is in progress."}
-              </span>
-            </span>
-          </label>
-        ) : null}
-        {error ? (
-          <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-danger">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Save"}
-          </Button>
-        </div>
-      </form>
-    </Modal>
   );
 }

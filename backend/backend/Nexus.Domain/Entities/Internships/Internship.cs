@@ -132,9 +132,17 @@ public class AllowanceBill : IPaymentRecord
     public long? EvaluatedById { get; set; }
     public string? EvaluatedByName { get; set; }
 
+    public DateTime? ApprovedAt { get; set; }
+    public long? ApprovedById { get; set; }
+    public string? ApprovedByName { get; set; }
+    public int? ApprovedAmount { get; set; }
+
     public DateTime? PaidAt { get; set; }
     public long? PaidById { get; set; }
     public string? PaidByName { get; set; }
+
+    /// <summary>The batch's monthly allowance at the time of payment, so a later change to the batch leaves a paid slip as it was.</summary>
+    public decimal? MonthlyAllowance { get; set; }
 
     /// <summary>The net amount at the time of payment.</summary>
     public int? PaidAmount { get; set; }

@@ -22,6 +22,7 @@ import {
   TabPanel,
   Tabs,
   Textarea,
+  buttonClass,
 } from "@/components/ui";
 import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
@@ -34,7 +35,7 @@ import {
   monthLabel,
   scoresLabel,
 } from "@/components/domain/PaymentSlip";
-import { PayModal, PaymentDetails } from "@/components/domain/Payout";
+import { ApprovedBy, PayModal, PaymentDetails, PaymentSteps, SendBackModal } from "@/components/domain/Payout";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api, qs } from "@/lib/api";
 import { LEAVE_TONE, P } from "@/lib/internshipPermissions";
@@ -101,7 +102,7 @@ function BackLink() {
 export function InternDetail({ id }) {
   const { policy, departments, criteria } = useSetup();
   const { can, user } = useSession();
-  const isAdmin = user?.role === "Admin";
+  const editsTimes = ["Admin", "Institution"].includes(user?.role);
   const router = useRouter();
   const { data: app, error, setData, reload } = useApiQuery(`/internship/interns/${id}`);
   const mentors = useApiQuery(can(P.internTransfer) ? "/users/mentors" : null);
@@ -140,6 +141,7 @@ export function InternDetail({ id }) {
   });
   const [slip, setSlip] = useState(null);
   const [paying, setPaying] = useState(null);
+  const [returning, setReturning] = useState(null);
   const saved = app?.internship?.evaluation;
   const scores = editedScores ?? Object.fromEntries(Object.entries(saved?.scores || {}).map(([k, v]) => [k, String(v)]));
   const recommendation = editedRecommendation ?? saved?.recommendation ?? "";
@@ -148,6 +150,13 @@ export function InternDetail({ id }) {
     const res = await run(() => api.post(`/internship/interns/${id}/${path}`, body), msg);
     if (res) setData(res.application || res);
     return res;
+  };
+
+  // Approving and sending back answer with the bill list too, so the intern is read again.
+  const billStep = async (b, step, body) => {
+    await api.post(`/internship/bills/${id}/${b.month}/${step}${qs({ status: "Paid" })}`, body);
+    setData(await api.get(`/internship/interns/${id}`));
+    return true;
   };
 
   // Pay a month from here too (through the pay modal, which throws on failure); the API returns the bill list, so
@@ -205,7 +214,8 @@ export function InternDetail({ id }) {
 
   const pendingLeave = it.leaveRequests.filter((l) => l.status === "Pending").length;
   const toEvaluate = it.bills.filter((b) => b.status === "Awaiting evaluation").length;
-  const toPay = it.bills.filter((b) => b.status === "Ready to pay").length;
+  const toApprove = it.bills.filter((b) => b.status === "Awaiting approval").length;
+  const toPay = it.bills.filter((b) => b.status === "Ready to pay" && b.approval?.byId !== user?.id).length;
   const reportToReview = it.report?.status === "Submitted" ? 1 : 0;
   const paidBills = it.bills.filter((b) => b.status === "Paid");
   const paidTotal = paidBills.reduce((n, b) => n + (b.net || 0), 0);
@@ -221,6 +231,12 @@ export function InternDetail({ id }) {
     toEvaluate && can(P.evaluationSubmit)
       ? {
           label: `${toEvaluate} monthly report${toEvaluate > 1 ? "s" : ""} to evaluate`,
+          tab: "allowance",
+        }
+      : null,
+    toApprove && can(P.billApprove)
+      ? {
+          label: `${toApprove} month${toApprove > 1 ? "s" : ""} to approve`,
           tab: "allowance",
         }
       : null,
@@ -252,7 +268,16 @@ export function InternDetail({ id }) {
         breadcrumbs={<BackLink />}
         title={app.student.name}
         description={`${app.batchName} · ${app.student.email || ""}`.replace(/ · $/, "")}
-        actions={<StatusBadge status={app.status} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={app.status} />
+            {can(P.institutionAct) ? (
+              <Link href={`/students/${app.student.id}?programme=internship`} className={buttonClass({ size: "sm", variant: "outline" })}>
+                Submit for the student
+              </Link>
+            ) : null}
+          </div>
+        }
       />
 
       <div className="card-surface grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -328,7 +353,7 @@ export function InternDetail({ id }) {
       <Tabs value={tab} onChange={setTab}>
         <TabList variant="line">
           <Tab value="allowance">
-            <TabLabel count={(can(P.evaluationSubmit) ? toEvaluate : 0) + (can(P.billPay) ? toPay : 0)}>Monthly allowance</TabLabel>
+            <TabLabel count={(can(P.evaluationSubmit) ? toEvaluate : 0) + (can(P.billApprove) ? toApprove : 0) + (can(P.billPay) ? toPay : 0)}>Monthly allowance</TabLabel>
           </Tab>
           <Tab value="attendance">
             <TabLabel count={can(P.attendanceManage) ? pendingLeave : 0}>Attendance</TabLabel>
@@ -343,7 +368,7 @@ export function InternDetail({ id }) {
         <TabPanel value="allowance" className="space-y-3">
           <p className="text-sm text-secondary">
             Each month: the intern submits a report when it ends → the mentor reviews attendance, conduct, discipline and work skill and sets the absent days →
-            UGC pays and issues a slip <ClauseInfo scheme="internship" clause="cl.10" />. Allowance {formatCurrency(policy.monthlyAllowance)}/month, excl. VAT and tax.
+            one account approves the amount and another pays it with a slip <ClauseInfo scheme="internship" clause="cl.10" />. Allowance {formatCurrency(app.monthlyAllowance)}/month, excl. VAT and tax.
           </p>
           <DataTable
             emptyMessage="The internship has not started yet."
@@ -368,36 +393,28 @@ export function InternDetail({ id }) {
               {
                 key: "att",
                 label: "Attendance",
-                render: (b) => <span className="text-xs">{attendanceLabel(b.attendance)}</span>,
-              },
-              {
-                key: "gross",
-                label: "Gross",
-                render: (b) => formatCurrency(b.gross),
-              },
-              {
-                key: "ded",
-                label: "Deduction",
-                render: (b) =>
-                  b.deductDays == null ? (
-                    <span className="text-xs text-secondary">At evaluation</span>
-                  ) : b.deductDays ? (
-                    <Badge tone="red">
-                      −{formatCurrency(b.deduction)} · {b.deductDays} d
-                    </Badge>
-                  ) : (
-                    "—"
-                  ),
+                render: (b) => (
+                  <div className="text-xs">
+                    <p>{attendanceLabel(b.attendance)}</p>
+                    <p className="text-secondary">{b.score != null ? `Evaluated ${b.score}/100` : "Not evaluated yet"}</p>
+                  </div>
+                ),
               },
               {
                 key: "net",
-                label: "Net",
-                render: (b) => (b.net == null ? "—" : <strong>{formatCurrency(b.net)}</strong>),
-              },
-              {
-                key: "score",
-                label: "Review",
-                render: (b) => (b.score != null ? <Badge tone="green">{b.score}/100</Badge> : "—"),
+                label: "Amount",
+                render: (b) => (
+                  <div>
+                    <p className="font-semibold">{formatCurrency(b.net ?? b.gross)}</p>
+                    {b.deductDays == null ? (
+                      <p className="text-xs text-secondary">before deductions</p>
+                    ) : b.deductDays ? (
+                      <Badge tone="red">
+                        −{formatCurrency(b.deduction)} · {b.deductDays} day{b.deductDays > 1 ? "s" : ""}
+                      </Badge>
+                    ) : null}
+                  </div>
+                ),
               },
               {
                 key: "status",
@@ -405,6 +422,7 @@ export function InternDetail({ id }) {
                 render: (b) => (
                   <div className="space-y-1">
                     <StatusBadge status={b.status} />
+                    <ApprovedBy approval={b.approval} />
                     {b.status === "Paid" ? <PaymentDetails payment={b.payment} /> : null}
                   </div>
                 ),
@@ -413,7 +431,7 @@ export function InternDetail({ id }) {
                 key: "act",
                 label: "",
                 render: (b) => (
-                  <span className="flex justify-end gap-2">
+                  <span className="flex flex-wrap justify-end gap-2">
                     {b.report && b.status !== "Paid" && can(P.evaluationSubmit) ? (
                       <Button size="sm" variant={b.evaluatedAt ? "outline" : "primary"} onClick={() => openMonth(b)}>
                         {b.evaluatedAt ? "Re-evaluate" : "Evaluate"}
@@ -423,24 +441,27 @@ export function InternDetail({ id }) {
                         View report
                       </Button>
                     ) : null}
-                    {b.status === "Ready to pay" && can(P.billPay) ? (
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          setPaying({
-                            bill: b,
-                            payeeId: app.student.id,
-                            payeeName: app.student.name,
-                            amount: b.net,
-                            title: `Allowance for ${monthLabel(b.month)}`,
-                            okMessage: `Paid: ${monthLabel(b.month)}`,
-                          })
-                        }
-                      >
-                        Pay {formatCurrency(b.net)}
-                      </Button>
-                    ) : null}
+                    <PaymentSteps
+                      status={b.status}
+                      approval={b.approval}
+                      busy={busy}
+                      payLabel={`Pay ${formatCurrency(b.net)}`}
+                      onApprove={can(P.billApprove) ? () => run(() => billStep(b, "approve"), `Approved: ${monthLabel(b.month)}`) : null}
+                      onPay={
+                        can(P.billPay)
+                          ? () =>
+                              setPaying({
+                                bill: b,
+                                payeeId: app.student.id,
+                                payeeName: app.student.name,
+                                amount: b.net,
+                                title: `Allowance for ${monthLabel(b.month)}`,
+                                okMessage: `Paid: ${monthLabel(b.month)}`,
+                              })
+                          : null
+                      }
+                      onSendBack={() => setReturning({ bill: b, title: `Allowance for ${monthLabel(b.month)}` })}
+                    />
                     {b.status === "Paid" ? (
                       <Button size="sm" variant="outline" onClick={() => setSlip(slipFor(b))}>
                         <Receipt className="h-3.5 w-3.5" /> Slip
@@ -547,7 +568,7 @@ export function InternDetail({ id }) {
             </Card>
           ) : null}
 
-          {live && isAdmin ? (
+          {live && editsTimes && can(P.attendanceManage) ? (
             <Card title="Edit sign-in and sign-out times">
               <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_2fr_auto] sm:items-end">
                 <Input label="Date" type="date" value={times.date} onChange={(e) => setTimes({ ...times, date: e.target.value })} />
@@ -574,7 +595,7 @@ export function InternDetail({ id }) {
                 </Button>
               </div>
               <p className="text-xs text-secondary">
-                Bangladesh time. Leave sign out empty if the intern has not signed out. The change is recorded in the audit log.
+                Bangladesh time. Leave sign out empty if the intern has not signed out. The reason is saved in the day&apos;s note.
               </p>
             </Card>
           ) : null}
@@ -951,6 +972,7 @@ export function InternDetail({ id }) {
         ) : null}
       </Modal>
 
+      <SendBackModal target={returning} onClose={() => setReturning(null)} onSubmit={(reason) => billStep(returning.bill, "send-back", { reason })} />
       <PayModal target={paying} onClose={() => setPaying(null)} onSubmit={(form) => pay(paying.bill, form)} />
       <PaymentSlipModal slip={slip} onClose={() => setSlip(null)} />
     </div>

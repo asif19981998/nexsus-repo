@@ -8,12 +8,15 @@ import {
   Eye,
   FileCheck2,
   Gauge,
+  Globe,
+  GraduationCap,
   LayoutGrid,
   Presentation,
   Sparkles,
   Users,
   UserRound,
 } from "lucide-react";
+import { EP, EXCHANGE_NAME } from "@/lib/exchangePermissions";
 import { SP, SS_MANAGE_PERMS, SS_MANAGE_TABS } from "@/lib/softskillPermissions";
 
 export const P = {
@@ -27,7 +30,6 @@ export const P = {
   overviewView: "internship.overview.view",
   batchView: "internship.batch.view",
   batchManage: "internship.batch.manage",
-  batchOverride: "internship.batch.override",
   applicationView: "internship.application.view",
   applicationScreen: "internship.application.screen",
   applicationExam: "internship.application.exam",
@@ -43,16 +45,22 @@ export const P = {
   certificateIssue: "internship.certificate.issue",
   internTerminate: "internship.intern.terminate",
   billView: "internship.bill.view",
+  billApprove: "internship.bill.approve",
   billPay: "internship.bill.pay",
+  settingsManage: "internship.settings.manage",
 
   usersView: "users.view",
   usersManage: "users.manage",
+  documentsReview: "documents.review",
 
   institutionsManage: "institutions.manage",
   institutionReview: "institution.documents.review",
+  institutionStudents: "institution.students.manage",
+  institutionAct: "institution.students.act",
+  institutionBatches: "institution.batches.manage",
 };
 
-/** Admin-side tabs and who sees them. */
+/** Staff tabs and who sees them. The Commission works on every batch; an institution account sees only its own, limited by the API. */
 export const MANAGE_TABS = [
   { value: "overview", label: "Overview", perm: P.overviewView },
   { value: "batches", label: "Batches", perm: P.batchView },
@@ -95,7 +103,8 @@ export const NAV_SECTIONS = [
         icon: Presentation,
         perm: SP.trainerApply,
       },
-      // Institution accounts: their students' university documents.
+      // Institution accounts: their students and the documents those students upload. Their batches are under "Administration".
+      { href: "/students", label: "Students", icon: GraduationCap, perm: P.institutionStudents },
       { href: "/verification", label: "Document verification", icon: FileCheck2, perm: P.institutionReview },
     ],
   },
@@ -121,6 +130,8 @@ export const NAV_SECTIONS = [
         tabs: SS_MANAGE_TABS,
         children: tabChildren("/softskill/manage", SS_MANAGE_TABS),
       },
+      // Institutions send courses by outside lecturers; the Commission accepts and pays. The full name does not fit here.
+      { href: "/exchange", label: "Exchange Program", icon: Globe, perm: EP.view },
       // Experts the Commission engages (cl.14 ঘ): their visits and reports.
       { href: "/softskill/monitoring", label: "Monitoring visits", icon: Eye, perm: SP.monitorVisit },
       // Interns' attendance, so it sits with the programme screens it belongs to.
@@ -190,7 +201,9 @@ export function headerFor(pathname) {
   if (under(pathname, "/dashboard")) return "Dashboard";
   if (under(pathname, "/programmes")) return "Programmes";
   if (under(pathname, "/institutions")) return "Institutions";
+  if (under(pathname, "/students")) return "Students";
   if (under(pathname, "/verification")) return "Document verification";
+  if (under(pathname, "/exchange")) return EXCHANGE_NAME;
   if (under(pathname, "/softskill")) return "UGC Soft Skill Training";
   return "UGC Internship";
 }
@@ -213,6 +226,45 @@ export const ROLE_LABEL = {
   Student: "Student / Intern",
   Trainer: "Trainer (university teacher)",
   Monitor: "Monitor (expert)",
-  Institution: "Institution (document verifier)",
+  Institution: "Institution",
 };
+
+/** An institution account works on its own batches; a few country-wide choices do not apply to it. */
+export const isInstitution = (user) => user?.role === "Institution";
+
 export const roleLabel = (role) => ROLE_LABEL[role] || role;
+
+/**
+ * Accounts that can approve or pay money. A second person approves each new one, and only its owner ever knows its
+ * password. Mirrors Roles.NeedApproval in the API.
+ */
+export const needsApproval = (role) => role === "Admin" || role === "Institution";
+
+const DUTY_LABEL = {
+  Head: "Head of office",
+  Documents: "Document officer",
+  Programmes: "Programme officer",
+  Internship: "Internship officer",
+  SoftSkill: "Soft Skill officer",
+  Accounts: "Accounts officer",
+};
+const duty = (value, hint) => ({ value, label: DUTY_LABEL[value], hint });
+
+/**
+ * What an administrator's account may do. The keys come from the API (Duty), which limits every account to its own.
+ * An institution has one account, which does everything there.
+ */
+export const DUTIES = [
+  duty("Head", "Everything, including accounts, institutions and approving payments."),
+  duty("Documents", "Verifies documents. Sees the users, changes nothing else."),
+  duty("Programmes", "Batches, selection, attendance, evaluation and certificates of both programmes. Sees payments but cannot approve or pay them."),
+  duty("Internship", "The same as a programme officer, for the UGC Internship only."),
+  duty("SoftSkill", "The same as a programme officer, for Soft Skill Training only."),
+  duty("Accounts", "Pays what a head approved. Sees batches and interns, changes nothing else."),
+];
+
+/** The duty of an administrator's account; null for every other role. */
+export const dutyLabel = (user) => (user.role === "Admin" && DUTY_LABEL[user.duty]) || null;
+
+/** "Admin · Accounts officer", or the role alone for the roles without duties. */
+export const accountLabel = (user) => [roleLabel(user.role), dutyLabel(user)].filter(Boolean).join(" · ");

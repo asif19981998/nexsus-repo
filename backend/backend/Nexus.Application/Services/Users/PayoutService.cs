@@ -33,7 +33,13 @@ public interface IPayoutService
     /// </summary>
     Task<(PayoutAccount Account, string TransactionRef, StoredProof? Proof)> PrepareAsync(long payeeId, string payeeName, PaymentRequest request);
 
+    /// <summary>The same for a payee who is not a person: checks the reference and saves the receipt.</summary>
+    Task<(string TransactionRef, StoredProof? Proof)> PrepareReceiptAsync(PaymentRequest request);
+
     void Discard(StoredProof? proof);
+
+    /// <summary>The receipt of a paid row. The caller has checked that the user may see the row.</summary>
+    DocumentFile OpenProof(IPaymentRecord row);
 
     Task<DocumentFile> OpenBillProofAsync(long applicationId, string month);
     Task<DocumentFile> OpenStipendProofAsync(long traineeId, int no);
@@ -42,11 +48,14 @@ public interface IPayoutService
 
 public sealed class PayoutService(
     IUnitOfWork uow, IRepository<PayoutAccount> accounts, IRepository<SoftSkillHonorarium> honoraria,
-    ICurrentUserService me, IPermissionService permissions, IDocumentStorage storage, IAuditService audit,
-    INotificationService notify) : IPayoutService
+    ICurrentUserService me, IPermissionService permissions, IDocumentStorage storage, 
+    INotificationService notify, IInstitutionScope scope) : IPayoutService
 {
     private static readonly string[] PayPermissions =
-        [Permissions.BillPay, Permissions.SoftSkill.StipendPay, Permissions.SoftSkill.HonorariumPay];
+    [
+        Permissions.BillPay, Permissions.SoftSkill.StipendPay, Permissions.SoftSkill.HonorariumPay,
+        Permissions.BillApprove, Permissions.SoftSkill.StipendApprove, Permissions.SoftSkill.HonorariumApprove,
+    ];
 
     public async Task<MyPayoutDto> GetMineAsync()
     {
@@ -100,8 +109,6 @@ public sealed class PayoutService(
 
         if (existing is null) await accounts.AddAsync(account);
         var masked = PayoutRules.Masked(account);
-        await audit.LogAsync(existing is null ? "payout.set" : "payout.change", "PayoutAccount", existing?.Id,
-            existing is null ? masked : $"{PayoutRules.Masked(existing)} → {masked}");
         // Told by email too: a changed account is how a stolen login would steal the payments.
         await notify.NotifyAsync(userId, "Payment account changed",
             $"Your payments now go to {masked}. If you did not make this change, contact the Commission at once.", Links.MyProfile, email: existing is not null);
@@ -112,6 +119,9 @@ public sealed class PayoutService(
     public async Task<PayoutAccountDto> GetForPayeeAsync(long userId)
     {
         await RequireAnyAsync(PayPermissions);
+        // An institution sees only the accounts of people its own batches pay.
+        if (await scope.IdAsync() is { } institutionId && !await uow.Users.IsPayeeOfInstitutionAsync(userId, institutionId))
+            throw new NotFoundException("User", userId);
         var account = await accounts.GetSingleAsync(a => a.UserId == userId)
             ?? throw new NotFoundException("This person has not set a payment account yet.");
         return ToDto(account);
@@ -126,13 +136,24 @@ public sealed class PayoutService(
 
     public async Task<(PayoutAccount Account, string TransactionRef, StoredProof? Proof)> PrepareAsync(long payeeId, string payeeName, PaymentRequest r)
     {
-        var reference = r.TransactionRef?.Trim() ?? "";
-        if (!PayoutRules.TransactionRef().IsMatch(reference))
-            throw new BadRequestException("Enter the bKash TrxID or the bank's reference: 4 to 50 letters or digits.");
+        CheckReference(r);
         var account = await accounts.GetSingleAsync(a => a.UserId == payeeId)
             ?? throw new ConflictException($"{payeeName} has not set a payment account (bKash, Nagad, Rocket or bank) on their profile yet.");
+        var (reference, proof) = await PrepareReceiptAsync(r);
+        return (account, reference, proof);
+    }
 
-        if (r.Proof is not { } f) return (account, reference, null);
+    private static string CheckReference(PaymentRequest r)
+    {
+        var reference = r.TransactionRef?.Trim() ?? "";
+        return PayoutRules.TransactionRef().IsMatch(reference) ? reference
+            : throw new BadRequestException("Enter the bKash TrxID or the bank's reference: 4 to 50 letters or digits.");
+    }
+
+    public async Task<(string TransactionRef, StoredProof? Proof)> PrepareReceiptAsync(PaymentRequest r)
+    {
+        var reference = CheckReference(r);
+        if (r.Proof is not { } f) return (reference, null);
         if (f.Length <= 0) throw new BadRequestException("The receipt file is empty.");
         if (f.Length > PayoutRules.MaxProofBytes) throw new BadRequestException("The receipt can be at most 5 MB.");
         var extension = Path.GetExtension(f.FileName ?? "").ToLowerInvariant();
@@ -145,7 +166,7 @@ public sealed class PayoutService(
 
         string stored;
         await using (var content = f.Open()) stored = await storage.SaveAsync(content, extension);
-        return (account, reference, new StoredProof(stored, DocumentRules.CleanFileName(f.FileName), contentType));
+        return (reference, new StoredProof(stored, DocumentRules.CleanFileName(f.FileName), contentType));
     }
 
     public void Discard(StoredProof? proof)
@@ -157,7 +178,7 @@ public sealed class PayoutService(
     {
         var app = await uow.Applications.GetDetailAsync(applicationId);
         var bill = app?.Internship?.Bills.FirstOrDefault(b => b.Month == month);
-        if (app is null || bill is null || !await MayReadAsync(app.StudentId, Permissions.BillView, Permissions.BillPay))
+        if (app is null || bill is null || !await MayReadAsync(app.StudentId, app.Batch.InstitutionId, Permissions.BillView, Permissions.BillPay))
             throw new NotFoundException("Receipt", $"{applicationId} {month}");
         return Open(bill);
     }
@@ -166,7 +187,7 @@ public sealed class PayoutService(
     {
         var t = await uow.SoftSkillTrainees.GetDetailAsync(traineeId);
         var row = t?.Stipends.FirstOrDefault(s => s.AssessmentNo == no);
-        if (t is null || row is null || !await MayReadAsync(t.Application.StudentId, Permissions.SoftSkill.StipendView, Permissions.SoftSkill.StipendPay))
+        if (t is null || row is null || !await MayReadAsync(t.Application.StudentId, t.UniversityGroup.Batch.InstitutionId, Permissions.SoftSkill.StipendView, Permissions.SoftSkill.StipendPay))
             throw new NotFoundException("Receipt", $"{traineeId} {no}");
         return Open(row);
     }
@@ -175,19 +196,24 @@ public sealed class PayoutService(
     {
         if (!Enum.TryParse<HonorariumKind>(kind, true, out var k) || !Enum.IsDefined(k)) throw new NotFoundException("Receipt", $"{kind} {sourceId}");
         var row = await honoraria.GetSingleAsync(h => h.Kind == k && h.SourceId == sourceId);
-        if (row is null || !await MayReadAsync(row.PersonId, Permissions.SoftSkill.HonorariumView, Permissions.SoftSkill.HonorariumPay))
+        var group = row is null ? null : await uow.SoftSkillUniversityGroups.GetByIdAsync(row.UniversityGroupId);
+        var batch = group is null ? null : await uow.SoftSkillBatches.GetByIdAsync(group.BatchId);
+        if (row is null || !await MayReadAsync(row.PersonId, batch?.InstitutionId, Permissions.SoftSkill.HonorariumView, Permissions.SoftSkill.HonorariumPay))
             throw new NotFoundException("Receipt", $"{kind} {sourceId}");
         return Open(row);
     }
 
     // ---------- helpers ----------
 
-    /// <summary>The payee, or anyone who may see that kind of payment. Others are told it does not exist.</summary>
-    private async Task<bool> MayReadAsync(long payeeId, params string[] staffPermissions)
+    /// <summary>
+    /// The payee, or staff who may see that kind of payment in batches of <paramref name="institutionId"/> (null: the
+    /// Commission's). Others are told it does not exist.
+    /// </summary>
+    private async Task<bool> MayReadAsync(long payeeId, long? institutionId, params string[] staffPermissions)
     {
         if (me.RequireUserId() == payeeId) return true;
         foreach (var p in staffPermissions)
-            if (await permissions.HasAsync(p)) return true;
+            if (await permissions.HasAsync(p)) return await scope.CoversAsync(institutionId);
         return false;
     }
 
@@ -197,6 +223,8 @@ public sealed class PayoutService(
             if (await permissions.HasAsync(p)) return;
         throw new ForbiddenException("You cannot pay allowances, stipends or honoraria.");
     }
+
+    public DocumentFile OpenProof(IPaymentRecord row) => Open(row);
 
     private DocumentFile Open(IPaymentRecord row)
     {

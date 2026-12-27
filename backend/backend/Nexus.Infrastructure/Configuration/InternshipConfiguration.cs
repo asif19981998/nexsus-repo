@@ -15,7 +15,9 @@ public class InternshipBatchConfiguration : IEntityTypeConfiguration<InternshipB
         b.Property(x => x.Note).HasMaxLength(1000);
         b.Property(x => x.OverrideReason).HasMaxLength(1000);
         b.Property(x => x.OverrideLimits).HasMaxLength(1000);
+        b.Property(x => x.MonthlyAllowance).HasPrecision(18, 2);
         b.HasIndex(x => new { x.Year, x.Status });
+        b.HasOne(x => x.Institution).WithMany().HasForeignKey(x => x.InstitutionId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -119,6 +121,7 @@ public class AllowanceBillConfiguration : IEntityTypeConfiguration<AllowanceBill
         b.Property(x => x.EvaluatedByName).HasMaxLength(150);
         b.Property(x => x.PaidByName).HasMaxLength(150);
         b.Property(x => x.SlipNumber).HasMaxLength(30);
+        b.Property(x => x.MonthlyAllowance).HasPrecision(18, 2);
         b.HasIndex(x => x.SlipNumber).IsUnique().HasFilter("[SlipNumber] IS NOT NULL");
         b.HasOne(x => x.Internship).WithMany(x => x.Bills).HasForeignKey(x => x.InternshipId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(x => new { x.InternshipId, x.Month }).IsUnique();

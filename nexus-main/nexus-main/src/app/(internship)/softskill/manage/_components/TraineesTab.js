@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Badge, Button, DataTable, ErrorState, Modal, Select, StatusBadge, Textarea } from "@/components/ui";
+import { Badge, Button, DataTable, ErrorState, Modal, Select, StatusBadge, Textarea, buttonClass } from "@/components/ui";
 import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api, qs } from "@/lib/api";
+import { P } from "@/lib/internshipPermissions";
 import { SP } from "@/lib/softskillPermissions";
 import { ErrorText, Pct } from "../../_components/ui";
 import { renderClauses } from "@/components/ui/clauseText";
@@ -140,6 +141,11 @@ export function TraineesTab({ setup }) {
             </p>
             <p>Assessments: {detail.assessments.map((a) => `M${a.no} ${a.passed == null ? "—" : a.absent ? "absent" : `${a.marks}/${a.maxMarks}`}`).join(" · ")}</p>
             <p>Stipends: {detail.stipends.map((s) => `M${s.no} ${s.status}`).join(" · ")}</p>
+            {can(P.institutionAct) ? (
+              <Link href={`/students/${detail.student.id}?programme=softskill`} className={buttonClass({ size: "sm", variant: "outline" })}>
+                Submit for the student
+              </Link>
+            ) : null}
             {detail.computed.pending.length ? (
               <div>
                 <p className="font-medium">Still pending</p>

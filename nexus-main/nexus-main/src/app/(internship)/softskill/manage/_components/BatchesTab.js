@@ -6,9 +6,10 @@ import { Badge, Button, Checkbox, DataTable, EmptyState, ErrorState, Input, Moda
 import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api } from "@/lib/api";
+import { formatCurrency } from "@/lib/formatters";
+import { isInstitution } from "@/lib/internshipPermissions";
 import { SP } from "@/lib/softskillPermissions";
 import { Card, ErrorText, period } from "../../_components/ui";
-import { renderClauses } from "@/components/ui/clauseText";
 
 export const NEXT = {
   Draft: { to: "Applications open", label: "Open applications" },
@@ -33,10 +34,9 @@ export function EditBatchModal({ batch, policy, onClose, onSaved }) {
     applyFrom: batch.applyFrom || "",
     applyTo: batch.applyTo || "",
     startDate: batch.startDate || "",
+    monthlyStipend: String(batch.monthlyStipend),
     note: batch.note || "",
   });
-  const [override, setOverride] = useState(null);
-  const [reason, setReason] = useState("");
   const [formError, setFormError] = useState("");
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const windowLocked = ["Selection", "Running"].includes(batch.status);
@@ -52,23 +52,20 @@ export function EditBatchModal({ batch, policy, onClose, onSaved }) {
             applyFrom: form.applyFrom || null,
             applyTo: form.applyTo || null,
             startDate: form.startDate || null,
+            monthlyStipend: form.monthlyStipend === "" ? null : Number(form.monthlyStipend),
             note: form.note,
-            overrideReason: override ? reason : null,
           }),
         "Batch updated",
         { silentError: true },
       );
       if (saved) onSaved(saved);
     } catch (e) {
-      if (e.code === "needs_override") {
-        if (override) setFormError("Enter a reason to approve the override.");
-        setOverride(e.data || [e.message]);
-      } else setFormError(e.message);
+      setFormError(e.message);
     }
   };
 
   const description = startLocked
-    ? "Training is running: only the name and note can change."
+    ? "Training is running: only the name, stipend and note can change."
     : windowLocked
       ? "Applications have closed: the application window can no longer change. Planned sessions and visits must stay inside the new dates."
       : <>Training lasts {policy.durationMonths} months from the start date <ClauseInfo scheme="softskill" clause="cl.8" />. Planned sessions and visits must stay inside the new dates.</>;
@@ -77,21 +74,29 @@ export function EditBatchModal({ batch, policy, onClose, onSaved }) {
     <Modal open onClose={onClose} title={`Edit ${batch.name}`} description={description} size="lg">
       <div className="space-y-4">
         <Input label="Batch name" value={form.name} onChange={set("name")} required />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Applications open" type="date" value={form.applyFrom} onChange={set("applyFrom")} disabled={windowLocked} />
           <Input label="Applications close" type="date" value={form.applyTo} onChange={set("applyTo")} disabled={windowLocked} />
           <Input label="Training starts" type="date" value={form.startDate} onChange={set("startDate")} disabled={startLocked} />
+          <Input
+            label="Monthly stipend (BDT)"
+            type="number"
+            min={1}
+            value={form.monthlyStipend}
+            onChange={set("monthlyStipend")}
+            hint={startLocked ? "Changes the months not paid yet; paid months stay as they are." : "For each month a trainee passes"}
+            required
+          />
         </div>
         <p className="text-xs text-secondary">Universities and their seats are edited from the batch&apos;s university list.</p>
         <Textarea label="Note (optional)" value={form.note} onChange={set("note")} rows={2} />
-        <OverrideBox limits={override} reason={reason} setReason={setReason} />
         <ErrorText>{formError}</ErrorText>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={submit} disabled={busy}>
-            {override ? "Save with override" : "Save changes"}
+            Save changes
           </Button>
         </div>
       </div>
@@ -99,30 +104,10 @@ export function EditBatchModal({ batch, policy, onClose, onSaved }) {
   );
 }
 
-/** A 400 "needs_override" means a cl.6 limit; the form then asks for the Commission's reason. */
-export function OverrideBox({ limits, reason, setReason }) {
-  const { can } = useSession();
-  if (!limits) return null;
-  return (
-    <div className="space-y-3 rounded-xl border border-opportunity/40 bg-[#f7f1e6] p-4 text-sm dark:bg-nexus-800/60">
-      <p className="font-semibold">Override needed <ClauseInfo scheme="softskill" clause="cl.6 গ" note="Going over the seat or batch limit needs the Commission's recorded reason." /></p>
-      <ul className="list-disc pl-5">
-        {limits.map((r) => (
-          <li key={r}>{renderClauses(r)}</li>
-        ))}
-      </ul>
-      {can(SP.batchOverride) ? (
-        <Textarea label="Reason (Commission decision)" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} required />
-      ) : (
-        <p className="text-danger">Your role cannot approve overrides.</p>
-      )}
-    </div>
-  );
-}
-
 export function BatchesTab({ setup }) {
   const policy = setup.policy;
-  const { can } = useSession();
+  const { can, user } = useSession();
+  const own = isInstitution(user);
   const manage = can(SP.batchManage);
   const { data: batches, error, reload, setData } = useApiQuery("/softskill/batches");
   const { run, busy } = useAction();
@@ -130,27 +115,18 @@ export function BatchesTab({ setup }) {
   const [editing, setEditing] = useState(null); // the batch being edited
   const [universityGroupEdit, setUniversityGroupEdit] = useState(null); // { batch, universityGroup?, form }
   const [coordinator, setCoordinator] = useState(null); // { universityGroup, value }
-  const [override, setOverride] = useState(null);
-  const [reason, setReason] = useState("");
   const [formError, setFormError] = useState("");
 
   const replace = (updated) => updated && setData(batches.map((b) => (b.id === updated.id ? updated : b)));
-  const reset = () => {
-    setOverride(null);
-    setReason("");
-    setFormError("");
-  };
+  const reset = () => setFormError("");
 
-  /** Runs a write that may hit a cl.6 limit; returns the result or null. */
-  const withOverride = async (fn, ok) => {
+  /** Runs a form's write and shows its error in the form; returns the result or null. */
+  const save = async (fn, ok) => {
     setFormError("");
     try {
       return await run(fn, ok, { silentError: true });
     } catch (e) {
-      if (e.code === "needs_override") {
-        if (override) setFormError("Enter a reason to approve the override.");
-        setOverride(e.data || [e.message]);
-      } else setFormError(e.message);
+      setFormError(e.message);
       return null;
     }
   };
@@ -163,9 +139,8 @@ export function BatchesTab({ setup }) {
       universityId: form.universityId ? Number(form.universityId) : null,
       capacity: form.capacity === "" ? null : Number(form.capacity),
       venue: form.venue,
-      overrideReason: override ? reason : null,
     };
-    const updated = await withOverride(
+    const updated = await save(
       () => (universityGroup ? api.put(`/softskill/batches/university-groups/${universityGroup.id}`, body) : api.post(`/softskill/batches/${batch.id}/university-groups`, body)),
       universityGroup ? "University group updated" : "University added",
     );
@@ -184,7 +159,7 @@ export function BatchesTab({ setup }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-secondary">
-          Up to {policy.seatsPerUniversity} trainees per university per batch and {policy.maxBatchesPerYear} batches a year <ClauseInfo scheme="softskill" clause="cl.6" />. Training runs {policy.durationMonths} months, {policy.totalHours} hours <ClauseInfo scheme="softskill" clause="cl.8" />.
+          Training runs {policy.durationMonths} months, {policy.totalHours} hours <ClauseInfo scheme="softskill" clause="cl.8" />.
         </p>
         {manage ? (
           <Button
@@ -199,7 +174,7 @@ export function BatchesTab({ setup }) {
       </div>
 
       {!batches ? <p className="text-secondary">Loading…</p> : null}
-      {batches && !batches.length ? <EmptyState title="No batches yet" description="Create a batch, add the taking part universities, then open applications." /> : null}
+      {batches && !batches.length ? <EmptyState title="No batches yet" description={own ? "Create a batch, then open applications or assign your students." : "Create a batch, add the taking part universities, then open applications."} /> : null}
 
       {(batches || []).map((b) => (
         <Card
@@ -211,7 +186,7 @@ export function BatchesTab({ setup }) {
           }
           description={
             <>
-              {b.code} · apply {period(b.applyFrom, b.applyTo)} · training {period(b.startDate, b.endDate)} ·{" "}
+              {b.code} · apply {period(b.applyFrom, b.applyTo)} · training {period(b.startDate, b.endDate)} · stipend {formatCurrency(b.monthlyStipend)}/month ·{" "}
               <Link href={batchHref(b.id)} className="hover:underline" title="See the students in this batch">
                 {b.taken}/{b.capacity} selected
               </Link>
@@ -220,6 +195,7 @@ export function BatchesTab({ setup }) {
           aside={
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={b.status} />
+              {b.institution && !isInstitution(user) ? <Badge tone="blue">Opened by {b.institution}</Badge> : null}
               {b.overrideReason ? <Badge tone="amber">Override: {b.overrideReason}</Badge> : null}
               {manage && NEXT[b.status] ? (
                 <Button size="sm" disabled={busy} onClick={() => move(b, NEXT[b.status].to)}>
@@ -280,7 +256,7 @@ export function BatchesTab({ setup }) {
                         >
                           Edit
                         </Button>
-                        {["Draft", "Applications open"].includes(b.status) && c.taken === 0 ? (
+                        {!b.institutionId && ["Draft", "Applications open"].includes(b.status) && c.taken === 0 ? (
                           <Button size="sm" variant="ghost" disabled={busy} onClick={() => removeUniversityGroup(c)}>
                             Remove
                           </Button>
@@ -292,13 +268,13 @@ export function BatchesTab({ setup }) {
               },
             ]}
           />
-          {manage && ["Draft", "Applications open"].includes(b.status) ? (
+          {manage && !b.institutionId && ["Draft", "Applications open"].includes(b.status) ? (
             <Button
               size="sm"
               variant="outline"
               onClick={() => {
                 reset();
-                setUniversityGroupEdit({ batch: b, universityGroup: null, form: { universityId: "", capacity: String(policy.seatsPerUniversity), venue: "" } });
+                setUniversityGroupEdit({ batch: b, universityGroup: null, form: { universityId: "", capacity: "", venue: "" } });
               }}
             >
               Add university
@@ -310,14 +286,12 @@ export function BatchesTab({ setup }) {
       {creating ? (
         <CreateBatchModal
           setup={setup}
+          own={own}
           onClose={() => {
             setCreating(false);
             reset();
           }}
-          withOverride={withOverride}
-          override={override}
-          reason={reason}
-          setReason={setReason}
+          save={save}
           formError={formError}
           busy={busy}
           onCreated={(b) => {
@@ -335,7 +309,6 @@ export function BatchesTab({ setup }) {
           reset();
         }}
         title={universityGroupEdit?.universityGroup ? `${universityGroupEdit.universityGroup.university.name}` : "Add a university"}
-        description={<>Seats default to {policy.seatsPerUniversity}. <ClauseInfo scheme="softskill" clause="cl.6 ক" /></>}
       >
         {universityGroupEdit ? (
           <div className="space-y-4">
@@ -352,17 +325,16 @@ export function BatchesTab({ setup }) {
               </div>
             ) : null}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Seats" type="number" value={universityGroupEdit.form.capacity} onChange={(e) => setUniversityGroupEdit((x) => ({ ...x, form: { ...x.form, capacity: e.target.value } }))} />
+              <Input label="Seats" type="number" min={1} required value={universityGroupEdit.form.capacity} onChange={(e) => setUniversityGroupEdit((x) => ({ ...x, form: { ...x.form, capacity: e.target.value } }))} />
               <Input label="Venue" value={universityGroupEdit.form.venue} onChange={(e) => setUniversityGroupEdit((x) => ({ ...x, form: { ...x.form, venue: e.target.value } }))} placeholder="Room / building" />
             </div>
-            <OverrideBox limits={override} reason={reason} setReason={setReason} />
             <ErrorText>{formError}</ErrorText>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setUniversityGroupEdit(null)}>
                 Cancel
               </Button>
               <Button onClick={saveUniversityGroup} disabled={busy}>
-                {override ? "Save with override" : "Save"}
+                Save
               </Button>
             </div>
           </div>
@@ -387,24 +359,26 @@ export function BatchesTab({ setup }) {
   );
 }
 
-function CreateBatchModal({ setup, onClose, withOverride, override, reason, setReason, formError, busy, onCreated }) {
-  const [form, setForm] = useState({ name: "", applyFrom: "", applyTo: "", startDate: "", note: "", universityIds: [] });
+/** `own`: an institution account's batch, which has one university, its own; the server sets it. */
+function CreateBatchModal({ setup, own, onClose, save, formError, busy, onCreated }) {
+  const [form, setForm] = useState({ name: "", applyFrom: "", applyTo: "", startDate: "", monthlyStipend: String(setup.policy.monthlyStipend), note: "", seats: "", universityIds: [] });
   const [filter, setFilter] = useState("");
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const publicUnis = setup.universities.filter((u) => u.isPublic && `${u.name} ${u.shortName || ""}`.toLowerCase().includes(filter.toLowerCase()));
   const toggle = (id) => setForm((f) => ({ ...f, universityIds: f.universityIds.includes(id) ? f.universityIds.filter((x) => x !== id) : [...f.universityIds, id] }));
 
   const submit = async () => {
-    const created = await withOverride(
+    const created = await save(
       () =>
         api.post("/softskill/batches", {
           name: form.name,
           applyFrom: form.applyFrom || null,
           applyTo: form.applyTo || null,
           startDate: form.startDate || null,
+          monthlyStipend: form.monthlyStipend === "" ? null : Number(form.monthlyStipend),
           note: form.note,
           universityIds: form.universityIds,
-          overrideReason: override ? reason : null,
+          seatsPerUniversity: form.seats === "" ? null : Number(form.seats),
         }),
       "Batch created",
     );
@@ -412,37 +386,58 @@ function CreateBatchModal({ setup, onClose, withOverride, override, reason, setR
   };
 
   return (
-    <Modal open onClose={onClose} title="Create batch" description={<>Training lasts {setup.policy.durationMonths} months from the start date <ClauseInfo scheme="softskill" clause="cl.8" />. Limits are checked by the server.</>} size="lg">
+    <Modal open onClose={onClose} title="Create batch" description={<>Training lasts {setup.policy.durationMonths} months from the start date <ClauseInfo scheme="softskill" clause="cl.8" />.</>} size="lg">
       <div className="space-y-4">
         <Input label="Batch name" value={form.name} onChange={set("name")} placeholder="e.g. Soft Skill 2027 — Batch 1" required />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Applications open" type="date" value={form.applyFrom} onChange={set("applyFrom")} />
           <Input label="Applications close" type="date" value={form.applyTo} onChange={set("applyTo")} />
           <Input label="Training starts" type="date" value={form.startDate} onChange={set("startDate")} />
+          <Input
+            label="Monthly stipend (BDT)"
+            type="number"
+            min={1}
+            value={form.monthlyStipend}
+            onChange={set("monthlyStipend")}
+            hint="For each month a trainee passes"
+            required
+          />
         </div>
-        <div className="space-y-2">
-          <div className="flex items-end justify-between gap-2">
-            <p className="text-sm font-medium">
-              Universities taking part <span className="text-xs font-normal text-secondary">({form.universityIds.length} chosen)</span>
-            </p>
-            <Input placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-48" />
+        {own ? null : (
+          <div className="space-y-2">
+            <div className="flex items-end justify-between gap-2">
+              <p className="text-sm font-medium">
+                Universities taking part <span className="text-xs font-normal text-secondary">({form.universityIds.length} chosen)</span>
+              </p>
+              <Input placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-48" />
+            </div>
+            <div className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border border-slate-200 p-2 sm:grid-cols-2 dark:border-slate-700">
+              {publicUnis.map((u) => (
+                <Checkbox key={u.id} label={u.name} checked={form.universityIds.includes(u.id)} onChange={() => toggle(u.id)} />
+              ))}
+            </div>
+            <p className="text-xs text-secondary">Universities can also be added later, until selection starts.</p>
           </div>
-          <div className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border border-slate-200 p-2 sm:grid-cols-2 dark:border-slate-700">
-            {publicUnis.map((u) => (
-              <Checkbox key={u.id} label={u.name} checked={form.universityIds.includes(u.id)} onChange={() => toggle(u.id)} />
-            ))}
-          </div>
-          <p className="text-xs text-secondary">Universities can also be added later, until selection starts.</p>
-        </div>
+        )}
+        {own || form.universityIds.length ? (
+          <Input
+            label={own ? "Seats" : "Seats for each university"}
+            type="number"
+            min={1}
+            value={form.seats}
+            onChange={set("seats")}
+            hint={own ? "Seats, venue and coordinator can be set later from the batch." : "Each university's seats can be changed later."}
+            required
+          />
+        ) : null}
         <Textarea label="Note (optional)" value={form.note} onChange={set("note")} rows={2} />
-        <OverrideBox limits={override} reason={reason} setReason={setReason} />
         <ErrorText>{formError}</ErrorText>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={submit} disabled={busy}>
-            {override ? "Create with override" : "Create batch"}
+            Create batch
           </Button>
         </div>
       </div>

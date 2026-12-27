@@ -8,7 +8,8 @@ import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
 import { AttendanceRegister, PaymentSlipModal, attendanceLabel, deductionLabel, monthLabel, scoresLabel } from "@/components/domain/PaymentSlip";
 import { PaymentDetails } from "@/components/domain/Payout";
-import { useAction, useSession } from "@/hooks/useApi";
+import { useSelf } from "@/components/domain/ActingStudent";
+import { useAction } from "@/hooks/useApi";
 import { api } from "@/lib/api";
 import { LEAVE_TONE, P } from "@/lib/internshipPermissions";
 import { formatCurrency, formatDate } from "@/lib/formatters";
@@ -57,7 +58,7 @@ function TabLabel({ children, count }) {
 /** The student's own internship: today's sign-in (made in the mobile app), monthly reports and allowance, attendance, final report, placement, certificate. */
 export function InternshipTab({ app, onChange, onRefresh }) {
   const { policy } = useSetup();
-  const { can } = useSession();
+  const { can, path, acting, say } = useSelf();
   const { run, busy } = useAction();
   const it = app.internship;
   const sum = it.attendance;
@@ -80,8 +81,8 @@ export function InternshipTab({ app, onChange, onRefresh }) {
     mentor: it.mentor?.name,
   });
 
-  const act = async (path, body, msg) => {
-    const next = await run(() => api.post(path, body), msg);
+  const act = async (to, body, msg) => {
+    const next = await run(() => api.post(path(to), body), msg);
     if (next) onChange(next);
     return next;
   };
@@ -96,7 +97,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
 
   const todo = [
     reportsDue && can(P.selfBill) ? { label: `Submit ${reportsDue} monthly report${reportsDue > 1 ? "s" : ""}`, tab: "allowance" } : null,
-    reportNeeded ? { label: it.report ? "Revise your final report" : `Submit your final report by ${formatDate(it.reportDeadline)}`, tab: "report" } : null,
+    reportNeeded ? { label: it.report ? "Revise the final report" : `Submit the final report by ${formatDate(it.reportDeadline)}`, tab: "report" } : null,
     sum.belowMin ? { label: `Attendance ${sum.pct}% is below ${policy.minAttendancePct}%`, tab: "attendance", danger: true } : null,
   ].filter(Boolean);
 
@@ -120,7 +121,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
             <p className="mt-1 text-lg font-semibold">{formatDate(today.date, "EEEE, dd MMM yyyy")}</p>
             <p className="text-secondary">
               {!today.inPeriod ? (
-                "No sign-in needed today (weekend, holiday or outside your period)."
+                "No sign-in needed today (weekend, holiday or outside the internship period)."
               ) : rec?.status === "Present" ? (
                 <>
                   Signed in {rec.checkIn}
@@ -133,9 +134,11 @@ export function InternshipTab({ app, onChange, onRefresh }) {
                 "Not signed in yet"
               )}
             </p>
-            <p className="mt-2 flex items-center gap-1.5 text-xs text-secondary">
-              <Smartphone className="h-3.5 w-3.5" /> Sign in and out with the Nexus mobile app, at your department, with a selfie.
-            </p>
+            {acting ? null : (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-secondary">
+                <Smartphone className="h-3.5 w-3.5" /> Sign in and out with the Nexus mobile app, at your department, with a selfie.
+              </p>
+            )}
           </div>
           {onRefresh ? (
             <Button variant="outline" onClick={onRefresh}>
@@ -212,11 +215,11 @@ export function InternshipTab({ app, onChange, onRefresh }) {
 
         <TabPanel value="allowance" className="space-y-3">
           <p className="text-sm text-secondary">
-            When a month ends, submit a short report on its work. It is your allowance bill: your mentor reviews it, then UGC pays and issues a slip. Allowance{" "}
-            {formatCurrency(policy.monthlyAllowance)}/month, excl. VAT and tax.
+            When a month ends, submit a short report on its work. It is the allowance bill: the mentor reviews it, then it is paid with a slip. Allowance{" "}
+            {formatCurrency(app.monthlyAllowance)}/month, excl. VAT and tax.
           </p>
           <DataTable
-            emptyMessage="Your first month appears when the internship starts."
+            emptyMessage="The first month appears when the internship starts."
             rows={it.bills.map((b) => ({ ...b, id: b.month }))}
             columns={[
               { key: "month", label: "Month", render: (b) => <span className="font-medium">{monthLabel(b.month)}</span> },
@@ -267,13 +270,13 @@ export function InternshipTab({ app, onChange, onRefresh }) {
             ]}
           />
           {it.bills.some((b) => b.status === "Withheld") ? (
-            <p className="text-xs text-secondary">The last month is released after your final report is accepted. <ClauseInfo scheme="internship" clause="cl.11 ট" /></p>
+            <p className="text-xs text-secondary">The last month is released after the final report is accepted. <ClauseInfo scheme="internship" clause="cl.11 ট" /></p>
           ) : null}
         </TabPanel>
 
         <TabPanel value="attendance" className="space-y-4">
           <Card
-            title="Attendance (your daily register)"
+            title={say("Attendance (your daily register)", "Attendance (daily register)")}
             aside={
               <Badge tone={sum.belowMin ? "red" : "green"}>
                 {sum.pct}% · need {policy.minAttendancePct}%
@@ -289,12 +292,13 @@ export function InternshipTab({ app, onChange, onRefresh }) {
             </div>
             {sum.belowMin ? (
               <p role="alert" className="rounded-xl bg-red-50 p-3 text-danger">
-                Your attendance is below {policy.minAttendancePct}%. Without it you cannot receive a certificate. <ClauseInfo scheme="internship" clause="cl.11 ঞ" />
+                Attendance is below {policy.minAttendancePct}%. Without it there is no certificate. <ClauseInfo scheme="internship" clause="cl.11 ঞ" />
               </p>
             ) : null}
           </Card>
 
-          <Card
+          {/* Staff see the day-by-day month, with photos and locations, on the Attendance page. */}
+          {acting ? null : <Card
             title="Month by month"
             aside={
               <Link href="/internship/my-attendance" className="text-xs font-medium text-nexus-700 hover:underline dark:text-nexus-300">
@@ -303,7 +307,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
             }
           >
             <MonthlyTab self compact />
-          </Card>
+          </Card>}
 
           <Card title="Leave" aside={pendingLeave ? <Badge tone="amber">{pendingLeave} waiting</Badge> : null}>
             {live && canAttend ? (
@@ -392,13 +396,13 @@ export function InternshipTab({ app, onChange, onRefresh }) {
         </TabPanel>
 
         <TabPanel value="placement" className="grid gap-4 lg:grid-cols-2">
-          <Card title="Your placement">
+          <Card title="Placement">
             <div className="grid gap-3 sm:grid-cols-2">
               <Fact label="Department">{it.department.name}</Fact>
               <Fact label="Batch">{app.batchName}</Fact>
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Your tasks <ClauseInfo scheme="internship" clause="cl.13" /></p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Tasks <ClauseInfo scheme="internship" clause="cl.13" /></p>
               <p className="mt-1 text-secondary">{it.tasks}</p>
             </div>
           </Card>
@@ -451,8 +455,8 @@ export function InternshipTab({ app, onChange, onRefresh }) {
               <AttendanceRegister days={month.register} />
             </div>
             <p className="text-xs text-secondary">
-              Gross for this month: <strong>{formatCurrency(month.gross)}</strong> · attendance {attendanceLabel(month.attendance)}. Your mentor reviews
-              attendance, conduct, discipline and work skill, and sets the absent days to deduct. You cannot edit the report after submitting.
+              Gross for this month: <strong>{formatCurrency(month.gross)}</strong> · attendance {attendanceLabel(month.attendance)}. The mentor reviews
+              attendance, conduct, discipline and work skill, and sets the absent days to deduct. The report cannot be edited after submitting.
             </p>
             <div className="flex justify-end">
               <Button
@@ -481,7 +485,7 @@ export function InternshipTab({ app, onChange, onRefresh }) {
                 <p className="text-secondary">{month.evaluationNote}</p>
               </div>
             ) : (
-              <p className="text-secondary">Waiting for your mentor&apos;s evaluation.</p>
+              <p className="text-secondary">Waiting for the mentor&apos;s evaluation.</p>
             )}
             <div className="space-y-1">
               <p className="text-xs font-semibold uppercase tracking-wide text-secondary">Attendance register</p>

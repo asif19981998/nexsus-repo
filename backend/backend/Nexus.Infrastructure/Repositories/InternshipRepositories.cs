@@ -9,8 +9,10 @@ namespace Nexus.Infrastructure.Repositories;
 
 public class InternshipBatchRepository(NexusDbContext ctx) : BaseRepository<InternshipBatch>(ctx), IInternshipBatchRepository
 {
-    public Task<List<InternshipBatch>> ListAsync() =>
-        Set.AsNoTracking().OrderByDescending(b => b.Id).ToListAsync();
+    public Task<List<InternshipBatch>> ListAsync(long? institutionId = null) =>
+        Set.AsNoTracking().Include(b => b.Institution).Where(b => institutionId == null || b.InstitutionId == institutionId).OrderByDescending(b => b.Id).ToListAsync();
+
+    public Task<InternshipBatch?> GetWithInstitutionAsync(long id) => Set.Include(b => b.Institution).FirstOrDefaultAsync(b => b.Id == id);
 
     public Task<Dictionary<long, int>> TakenSeatsAsync() =>
         Ctx.InternshipApplications
@@ -22,8 +24,8 @@ public class InternshipBatchRepository(NexusDbContext ctx) : BaseRepository<Inte
     public Task<int> TakenSeatsAsync(long batchId) =>
         Ctx.InternshipApplications.CountAsync(a => a.BatchId == batchId && InternshipRules.SeatStatuses.Contains(a.Status));
 
-    public Task<int> CountInYearAsync(int year, bool includeCancelled) =>
-        Set.CountAsync(b => b.Year == year && (includeCancelled || b.Status != BatchStatus.Cancelled));
+    public Task<int> CountInYearAsync(int year, long? institutionId = null) =>
+        Set.CountAsync(b => b.Year == year && b.InstitutionId == institutionId);
 }
 
 public class InternshipApplicationRepository(NexusDbContext ctx) : BaseRepository<InternshipApplication>(ctx), IInternshipApplicationRepository
@@ -53,15 +55,22 @@ public class InternshipApplicationRepository(NexusDbContext ctx) : BaseRepositor
     public Task<List<ApplicationStatus>> GetStatusesForStudentAsync(long studentId) =>
         Set.Where(a => a.StudentId == studentId).Select(a => a.Status).ToListAsync();
 
-    public Task<List<InternshipApplication>> ListAsync(long? batchId, ApplicationStatus? status) =>
+    public Task<List<ApplicationRef>> ListRefsForStudentsAsync(IReadOnlyCollection<long> studentIds) =>
+        Set.Where(a => studentIds.Contains(a.StudentId)).Select(a => new ApplicationRef(a.Id, a.StudentId, a.BatchId, a.Batch.Name, a.Status)).ToListAsync();
+
+    public Task<List<InternshipApplication>> ListTrackedForBatchAsync(long batchId, IReadOnlyCollection<ApplicationStatus> statuses) =>
+        Set.Include(a => a.History).Where(a => a.BatchId == batchId && statuses.Contains(a.Status)).ToListAsync();
+
+    public Task<List<InternshipApplication>> ListAsync(long? batchId, ApplicationStatus? status, long? institutionId = null) =>
         Set.AsNoTracking().AsSplitQuery()
             .Include(a => a.Batch)
             .Include(a => a.Student).ThenInclude(s => s.Educations)
             .Include(a => a.PreferredDepartments).ThenInclude(p => p.Department)
-            .Where(a => (batchId == null || a.BatchId == batchId) && (status == null || a.Status == status))
+            .Where(a => (batchId == null || a.BatchId == batchId) && (status == null || a.Status == status)
+                && (institutionId == null || a.Batch.InstitutionId == institutionId))
             .ToListAsync();
 
-    public Task<List<InternshipApplication>> ListInternsAsync(IReadOnlyCollection<ApplicationStatus> statuses, long? mentorId) =>
+    public Task<List<InternshipApplication>> ListInternsAsync(IReadOnlyCollection<ApplicationStatus> statuses, long? mentorId, long? institutionId = null) =>
         Set.AsNoTracking().AsSplitQuery()
             .Include(a => a.Batch)
             .Include(a => a.Student).ThenInclude(s => s.Educations)
@@ -70,7 +79,15 @@ public class InternshipApplicationRepository(NexusDbContext ctx) : BaseRepositor
             .Include(a => a.Internship).ThenInclude(i => i!.Attendance)
             .Include(a => a.Internship).ThenInclude(i => i!.Bills)
             .Include(a => a.Internship).ThenInclude(i => i!.Report)
-            .Where(a => a.Internship != null && statuses.Contains(a.Status) && (mentorId == null || a.Internship.MentorId == mentorId))
+            .Where(a => a.Internship != null && statuses.Contains(a.Status) && (mentorId == null || a.Internship.MentorId == mentorId)
+                && (institutionId == null || a.Batch.InstitutionId == institutionId))
+            .ToListAsync();
+
+    public Task<List<InternshipApplication>> ListActiveForDayAsync(DateOnly date, IReadOnlyCollection<long> ids, long? institutionId) =>
+        Set.Include(a => a.Student)
+            .Include(a => a.Internship).ThenInclude(i => i!.Attendance.Where(r => r.Date == date))
+            .Where(a => ids.Contains(a.Id) && a.Internship != null && a.Status == ApplicationStatus.Active
+                && (institutionId == null || a.Batch.InstitutionId == institutionId))
             .ToListAsync();
 
     public Task<int> CountCertificatesInBatchAsync(long batchId) =>

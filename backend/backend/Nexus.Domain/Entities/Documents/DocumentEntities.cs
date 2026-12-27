@@ -27,8 +27,8 @@ public class DocumentType : Entity<long>
     public bool IsIdentity { get; set; }
 
     /// <summary>
-    /// Issued by the student's university (transcript, degree…). The institution on the person's main education line
-    /// verifies it instead of the Commission, and an application counts it only once it is verified.
+    /// A document students are asked for. The institution on the student's main education line verifies it instead of the
+    /// Commission, and an application counts it only once it is verified. False for trainer-only types (staff ID, ToT).
     /// </summary>
     public bool ReviewedByInstitution { get; set; }
 

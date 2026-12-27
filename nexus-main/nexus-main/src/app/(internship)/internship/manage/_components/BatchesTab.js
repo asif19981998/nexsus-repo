@@ -3,13 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Badge, Button, DataTable, ErrorState, Input, Modal, StatusBadge, Textarea } from "@/components/ui";
-import { ClauseInfo } from "@/components/ui/ClauseInfo";
 import { useSetup } from "@/components/layout/InternshipShell";
 import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { api } from "@/lib/api";
-import { P } from "@/lib/internshipPermissions";
-import { formatDate } from "@/lib/formatters";
-import { renderClauses } from "@/components/ui/clauseText";
+import { P, isInstitution } from "@/lib/internshipPermissions";
+import { formatCurrency, formatDate } from "@/lib/formatters";
 
 export const NEXT = {
   Draft: { to: "Applications open", label: "Open applications" },
@@ -37,26 +35,23 @@ const toForm = (b, policy) =>
         name: b.name,
         capacity: String(b.capacity),
         durationMonths: String(b.durationMonths),
+        monthlyAllowance: String(b.monthlyAllowance),
         applyFrom: b.applyFrom || "",
         applyTo: b.applyTo || "",
         startDate: b.startDate || "",
         note: b.note || "",
       }
-    : { name: "", capacity: String(policy.batchSize), durationMonths: "4", applyFrom: "", applyTo: "", startDate: "", note: "" };
+    : { name: "", capacity: "", durationMonths: "4", monthlyAllowance: String(policy.monthlyAllowance), applyFrom: "", applyTo: "", startDate: "", note: "" };
 
 /**
  * Create a batch (no `batch`) or edit one (`batch` given). Calls `onSaved(batchDto)` after the server accepts it.
- * Over a cl.6 limit the server answers "needs_override" and the form asks for the Commission's reason.
  */
 export function BatchFormModal({ open, batch, onClose, onSaved }) {
   const { policy } = useSetup();
-  const { can } = useSession();
   const { run, busy } = useAction();
   const editing = Boolean(batch);
   const [form, setForm] = useState(() => toForm(batch, policy));
   const [formError, setFormError] = useState("");
-  const [override, setOverride] = useState(null); // string[] of limits that need an override
-  const [reason, setReason] = useState("");
   const lock = locks(batch?.status);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -67,11 +62,11 @@ export function BatchFormModal({ open, batch, onClose, onSaved }) {
       name: form.name,
       capacity: form.capacity === "" ? null : Number(form.capacity),
       durationMonths: form.durationMonths === "" ? null : Number(form.durationMonths),
+      monthlyAllowance: form.monthlyAllowance === "" ? null : Number(form.monthlyAllowance),
       applyFrom: form.applyFrom || null,
       applyTo: form.applyTo || null,
       startDate: form.startDate || null,
       note: form.note,
-      overrideReason: override ? reason : null,
     };
     try {
       const saved = await run(
@@ -81,23 +76,18 @@ export function BatchFormModal({ open, batch, onClose, onSaved }) {
       );
       onSaved?.(saved);
     } catch (e) {
-      if (e.code === "needs_override") {
-        if (override) setFormError("Enter a reason to approve the override.");
-        setOverride(e.data || [e.message]);
-        return;
-      }
       setFormError(e.message);
     }
   };
 
   const minSeats = batch?.seats?.taken || 0;
   const description = !editing
-    ? "Policy limits are checked by the server before the batch is saved."
+    ? "Choose the seats and the monthly allowance of this batch."
     : lock.dates
-      ? "The batch is running: only the name, seats and note can change."
+      ? "The batch is running: only the name, seats, allowance and note can change."
       : lock.window
         ? "Applications have closed: the application window can no longer change."
-        : "Policy limits are checked again by the server before the changes are saved.";
+        : "Everything can change until applications close.";
 
   return (
     <Modal open={open} onClose={onClose} title={editing ? `Edit ${batch.name}` : "Create batch"} description={description} size="lg">
@@ -109,7 +99,9 @@ export function BatchFormModal({ open, batch, onClose, onSaved }) {
             type="number"
             value={form.capacity}
             onChange={set("capacity")}
-            hint={minSeats ? `Policy: ${policy.batchSize} · ${minSeats} already filled` : `Policy: ${policy.batchSize}`}
+            min={Math.max(1, minSeats)}
+            hint={minSeats ? `${minSeats} already filled` : undefined}
+            required
           />
           <Input
             label="Duration (months)"
@@ -119,27 +111,20 @@ export function BatchFormModal({ open, batch, onClose, onSaved }) {
             hint={`${policy.minMonths}–${policy.maxMonths}`}
             disabled={lock.dates}
           />
+          <Input
+            label="Monthly allowance (BDT)"
+            type="number"
+            value={form.monthlyAllowance}
+            onChange={set("monthlyAllowance")}
+            min={1}
+            hint={lock.dates ? "Changes the months not paid yet; paid months stay as they are." : "Per intern, excluding VAT and tax"}
+            required
+          />
+          <Input label="Internship starts" type="date" value={form.startDate} onChange={set("startDate")} disabled={lock.dates} />
           <Input label="Applications open" type="date" value={form.applyFrom} onChange={set("applyFrom")} disabled={lock.window} />
           <Input label="Applications close" type="date" value={form.applyTo} onChange={set("applyTo")} disabled={lock.window} />
-          <Input label="Internship starts" type="date" value={form.startDate} onChange={set("startDate")} disabled={lock.dates} />
         </div>
         <Textarea label="Note (optional)" value={form.note} onChange={set("note")} rows={2} />
-
-        {override ? (
-          <div className="space-y-3 rounded-xl border border-opportunity/40 bg-[#f7f1e6] p-4 text-sm dark:bg-nexus-800/60">
-            <p className="font-semibold">Override needed</p>
-            <ul className="list-disc pl-5">
-              {override.map((r) => (
-                <li key={r}>{renderClauses(r)}</li>
-              ))}
-            </ul>
-            {can(P.batchOverride) ? (
-              <Textarea label="Reason for the override (Commission decision)" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} required />
-            ) : (
-              <p className="text-danger">Your role cannot approve overrides. Change the values to stay within the limits.</p>
-            )}
-          </div>
-        ) : null}
 
         {formError ? (
           <p role="alert" className="text-sm text-danger">
@@ -151,7 +136,7 @@ export function BatchFormModal({ open, batch, onClose, onSaved }) {
             Cancel
           </Button>
           <Button onClick={submit} disabled={busy}>
-            {override ? (editing ? "Save with override" : "Create with override") : editing ? "Save changes" : "Create batch"}
+            {editing ? "Save changes" : "Create batch"}
           </Button>
         </div>
       </div>
@@ -160,8 +145,7 @@ export function BatchFormModal({ open, batch, onClose, onSaved }) {
 }
 
 export function BatchesTab() {
-  const { policy } = useSetup();
-  const { can } = useSession();
+  const { can, user } = useSession();
   const { data: batches, error, reload, setData } = useApiQuery("/internship/batches");
   const { run, busy } = useAction();
   // null: closed · "new": create · a batch: edit that batch
@@ -183,12 +167,11 @@ export function BatchesTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-secondary">
-          Limits: {policy.batchSize} seats per batch and {policy.maxBatchesPerYear} batches per year. Going over needs a recorded override by the Commission. <ClauseInfo scheme="internship" clause="cl.6 গ" />
-        </p>
-        {manage ? <Button onClick={() => setModal("new")}>Create batch</Button> : null}
-      </div>
+      {manage ? (
+        <div className="flex justify-end">
+          <Button onClick={() => setModal("new")}>Create batch</Button>
+        </div>
+      ) : null}
 
       <DataTable
         emptyMessage={batches ? "No batches yet." : "Loading…"}
@@ -201,12 +184,24 @@ export function BatchesTab() {
               <Link href={batchHref(b.id)} className="group block" title="Open batch details">
                 <p className="font-medium text-nexus-700 group-hover:underline dark:text-nexus-200">{b.name}</p>
                 <p className="text-xs text-secondary">{b.code}</p>
+                {b.institution && !isInstitution(user) ? <Badge tone="blue">Opened by {b.institution}</Badge> : null}
               </Link>
             ),
           },
           { key: "status", label: "Status", render: (b) => <StatusBadge status={b.status} /> },
           { key: "window", label: "Apply window", render: (b) => `${formatDate(b.applyFrom)} – ${formatDate(b.applyTo)}` },
-          { key: "run", label: "Internship", render: (b) => `${formatDate(b.startDate)} · ${b.durationMonths} mo` },
+          {
+            key: "run",
+            label: "Internship",
+            render: (b) => (
+              <>
+                <p>
+                  {formatDate(b.startDate)} · {b.durationMonths} mo
+                </p>
+                <p className="text-xs text-secondary">{formatCurrency(b.monthlyAllowance)}/month</p>
+              </>
+            ),
+          },
           {
             key: "seats",
             label: "Seats",
@@ -222,7 +217,7 @@ export function BatchesTab() {
             label: "",
             render: (b) =>
               manage ? (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {NEXT[b.status] ? (
                     <Button size="sm" disabled={busy} onClick={() => move(b, NEXT[b.status].to)}>
                       {NEXT[b.status].label}
@@ -233,7 +228,7 @@ export function BatchesTab() {
                       Edit
                     </Button>
                   ) : null}
-                  {["Draft", "Applications open"].includes(b.status) ? (
+                  {(["Draft", "Applications open"].includes(b.status) || (b.institutionId && b.status === "Selection")) ? (
                     <Button size="sm" variant="ghost" disabled={busy} onClick={() => move(b, "Cancelled")}>
                       Cancel
                     </Button>

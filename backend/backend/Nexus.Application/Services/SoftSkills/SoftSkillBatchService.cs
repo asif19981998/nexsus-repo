@@ -6,17 +6,20 @@ using Nexus.Application.Rules;
 using Nexus.Application.Security;
 using Nexus.Application.Services.Common;
 using Nexus.BuildingBlocks.Exceptions;
+using Nexus.Domain.Entities.Setup;
 using Nexus.Domain.Entities.SoftSkills;
 using Nexus.Domain.Enums;
 
 namespace Nexus.Application.Services.SoftSkills;
 
-/// <summary>Batches (cl.6 খ, cl.8) and the university group of each taking part university (cl.6 ক, cl.12 গ).</summary>
+/// <summary>Batches (cl.8) and the university group of each taking part university, with its own number of seats (cl.12 গ).</summary>
 public interface ISoftSkillBatchService
 {
     Task<List<SoftSkillBatchDto>> ListAsync();
     Task<SoftSkillBatchDto> GetAsync(long id);
+    /// <summary>Made by an institution account, the batch belongs to that institution, with one university group: its own.</summary>
     Task<SoftSkillBatchDto> CreateAsync(CreateSoftSkillBatchRequest request);
+
     Task<SoftSkillBatchDto> UpdateAsync(long id, UpdateSoftSkillBatchRequest request);
     Task<SoftSkillBatchDto> SetStatusAsync(long id, SetBatchStatusRequest request);
     Task<SoftSkillBatchDto> AddUniversityGroupAsync(long batchId, UniversityGroupRequest request);
@@ -26,25 +29,26 @@ public interface ISoftSkillBatchService
 }
 
 public sealed class SoftSkillBatchService(
-    IUnitOfWork uow, ISoftSkillSetupService setup, IPermissionService permissions, ICurrentUserService me, IClock clock,
-    IAuditService audit, INotificationService notify, SoftSkillWorkflow workflow) : ISoftSkillBatchService
+    IUnitOfWork uow, ISoftSkillSetupService setup,
+    INotificationService notify, SoftSkillWorkflow workflow, IInstitutionScope scope) : ISoftSkillBatchService
 {
     public async Task<List<SoftSkillBatchDto>> ListAsync()
     {
-        var batches = await uow.SoftSkillBatches.ListAsync();
+        var batches = await uow.SoftSkillBatches.ListAsync(await scope.IdAsync());
         var taken = await uow.SoftSkillBatches.TakenSeatsByUniversityGroupAsync();
         return batches.Select(b => SoftSkillMapper.Batch(b, taken)).ToList();
     }
 
     public async Task<SoftSkillBatchDto> CreateAsync(CreateSoftSkillBatchRequest r)
     {
+        var institution = await scope.GetAsync();
+        if (institution is not null) r.UniversityIds = [institution.Id];
         var policy = (await setup.GetSnapshotAsync()).Policy;
-        var years = new Dictionary<int, int>();
-        if (r.StartDate is { } sd) years[sd.Year] = await uow.SoftSkillBatches.CountInYearAsync(sd.Year, includeCancelled: false);
-
-        var check = SoftSkillRules.ValidateNewBatch(new SoftSkillRules.BatchDraft(r.Name, r.ApplyFrom, r.ApplyTo, r.StartDate), y => years.GetValueOrDefault(y), policy);
+        var check = SoftSkillRules.ValidateNewBatch(new SoftSkillRules.BatchDraft(r.Name, r.MonthlyStipend, r.ApplyFrom, r.ApplyTo, r.StartDate), policy);
         if (check.Errors.Count > 0) throw new BadRequestException(check.Errors[0]);
-        await RequireOverrideAsync(check.NeedsOverride, r.OverrideReason);
+        BatchText.Check(r.Name, r.Note);
+        // Every university starts with the same seats; each can be changed on its own afterwards.
+        var capacity = r.UniversityIds.Count > 0 ? Seats(r.SeatsPerUniversity) : 0;
 
         var universities = (await uow.Universities.ListAsync(activeOnly: true)).ToDictionary(u => u.Id);
         var ids = r.UniversityIds.Distinct().ToList();
@@ -55,10 +59,19 @@ public sealed class SoftSkillBatchService(
         }
 
         var year = check.Year!.Value;
-        var seq = await uow.SoftSkillBatches.CountInYearAsync(year, includeCancelled: true) + 1;
+        var prefix = institution is null ? $"UGC-SSK-{year}-B" : $"UGC-SSK-{year}-U{institution.Id}-B";
+        var seq = await uow.SoftSkillBatches.CountInYearAsync(year, institution?.Id) + 1;
+        // A batch keeps its code when its start moves to another year, so the next number may be in use.
+        while (true)
+        {
+            var next = $"{prefix}{seq}";
+            if (!await uow.SoftSkillBatches.AnyAsync(b => b.Code == next)) break;
+            seq++;
+        }
         var batch = new SoftSkillBatch
         {
-            Code = $"UGC-SSK-{year}-B{seq}",
+            Code = $"{prefix}{seq}",
+            InstitutionId = institution?.Id,
             Name = r.Name!.Trim(),
             Year = year,
             Status = BatchStatus.Draft,
@@ -66,33 +79,30 @@ public sealed class SoftSkillBatchService(
             ApplyTo = r.ApplyTo!.Value,
             StartDate = r.StartDate!.Value,
             EndDate = check.EndDate!.Value,
+            MonthlyStipend = r.MonthlyStipend!.Value,
             Note = Clean(r.Note),
         };
-        if (check.NeedsOverride.Count > 0)
-        {
-            batch.OverrideReason = r.OverrideReason!.Trim();
-            batch.OverrideById = me.UserId;
-            batch.OverrideAt = clock.UtcNow;
-        }
-        foreach (var id in ids) batch.UniversityGroups.Add(new SoftSkillUniversityGroup { UniversityId = id, Capacity = policy.SeatsPerUniversity });
+        foreach (var id in ids)
+            batch.UniversityGroups.Add(new SoftSkillUniversityGroup { UniversityId = id, Capacity = capacity });
 
         await uow.SoftSkillBatches.AddAsync(batch);
         await uow.SaveChangesAsync();
-        await audit.LogAsync(batch.OverrideReason is null ? "softskill.batch.create" : "softskill.batch.create_override", "SoftSkillBatch", batch.Id,
-            $"{batch.Code}, {ids.Count} universities{(batch.OverrideReason is null ? "" : $" — override: {batch.OverrideReason}")}");
+        if (institution is not null)
+            await notify.NotifyHoldersAsync(Permissions.SoftSkill.BatchManage, null, "An institution opened a Soft Skill batch",
+                $"{institution.Name} opened {batch.Name} with {capacity} seats.", $"{Links.SoftSkillManage}/batches/{batch.Id}");
         await uow.SaveChangesAsync();
         return await DtoAsync(batch.Id);
     }
 
     public async Task<SoftSkillBatchDto> GetAsync(long id)
     {
-        _ = await uow.SoftSkillBatches.GetByIdAsync(id) ?? throw new NotFoundException("Batch", id);
+        await LoadAsync(id);
         return await DtoAsync(id);
     }
 
     public async Task<SoftSkillBatchDto> UpdateAsync(long id, UpdateSoftSkillBatchRequest r)
     {
-        var batch = await uow.SoftSkillBatches.GetByIdAsync(id) ?? throw new NotFoundException("Batch", id);
+        var batch = await LoadAsync(id);
         if (batch.Status is BatchStatus.Completed or BatchStatus.Cancelled)
             throw new BadRequestException($"A batch in \"{batch.Status.Label()}\" can no longer be edited.");
 
@@ -104,14 +114,9 @@ public sealed class SoftSkillBatchService(
             throw new BadRequestException("The start date cannot change while the training is running.");
 
         var policy = (await setup.GetSnapshotAsync()).Policy;
-
-        // The batch already holds a slot in its own year: the batches-per-year limit is checked
-        // again only when the new start date moves it to another year.
-        var years = new Dictionary<int, int>();
-        if (r.StartDate is { } sd && sd.Year != batch.Year)
-            years[sd.Year] = await uow.SoftSkillBatches.CountInYearAsync(sd.Year, includeCancelled: false);
-        var check = SoftSkillRules.ValidateNewBatch(new SoftSkillRules.BatchDraft(r.Name, r.ApplyFrom, r.ApplyTo, r.StartDate), y => years.GetValueOrDefault(y), policy);
+        var check = SoftSkillRules.ValidateNewBatch(new SoftSkillRules.BatchDraft(r.Name, r.MonthlyStipend, r.ApplyFrom, r.ApplyTo, r.StartDate), policy);
         if (check.Errors.Count > 0) throw new BadRequestException(check.Errors[0]);
+        BatchText.Check(r.Name, r.Note);
 
         var start = r.StartDate!.Value;
         var end = check.EndDate!.Value;
@@ -124,56 +129,34 @@ public sealed class SoftSkillBatchService(
                     $"{outside} planned session{(outside > 1 ? "s or visits fall" : " or visit falls")} outside {start:dd MMM yyyy} – {end:dd MMM yyyy}. Move or cancel them first.");
         }
 
-        await RequireOverrideAsync(check.NeedsOverride, r.OverrideReason);
-        string? newOverride = null;
-        if (check.NeedsOverride.Count > 0)
-        {
-            newOverride = r.OverrideReason!.Trim();
-            batch.OverrideReason = newOverride;
-            batch.OverrideById = me.UserId;
-            batch.OverrideAt = clock.UtcNow;
-        }
-        // An existing override is kept even when the batch is back inside the limit: it records the Commission's decision.
-
-        var changes = new List<string>();
-        void Track<T>(string label, T before, T after)
-        {
-            if (!EqualityComparer<T>.Default.Equals(before, after)) changes.Add($"{label}: {before} → {after}");
-        }
         var name = r.Name!.Trim();
         var note = Clean(r.Note);
-        Track("name", batch.Name, name);
-        Track("apply from", batch.ApplyFrom, r.ApplyFrom!.Value);
-        Track("apply to", batch.ApplyTo, r.ApplyTo!.Value);
-        Track("start", batch.StartDate, start);
-        Track("note", batch.Note, note);
 
         // The code (UGC-SSK-yyyy-Bn) is a permanent reference and stays as issued, even if the year changes.
         batch.Name = name;
         batch.Year = check.Year!.Value;
-        batch.ApplyFrom = r.ApplyFrom.Value;
-        batch.ApplyTo = r.ApplyTo.Value;
+        batch.ApplyFrom = r.ApplyFrom!.Value;
+        batch.ApplyTo = r.ApplyTo!.Value;
         batch.StartDate = start;
         batch.EndDate = end;
+        // Applies to every month not paid yet; a paid stipend keeps its amount.
+        batch.MonthlyStipend = r.MonthlyStipend!.Value;
         batch.Note = note;
 
-        if (changes.Count > 0 || newOverride is not null)
-        {
-            var detail = changes.Count > 0 ? string.Join("; ", changes) : "no field changes";
-            await audit.LogAsync(newOverride is null ? "softskill.batch.update" : "softskill.batch.update_override", "SoftSkillBatch", batch.Id,
-                newOverride is null ? $"{batch.Code} — {detail}" : $"{batch.Code} — {detail} — override: {newOverride}");
-            await uow.SaveChangesAsync();
-        }
+        await uow.SaveChangesAsync();
         return await DtoAsync(batch.Id);
     }
 
     public async Task<SoftSkillBatchDto> SetStatusAsync(long id, SetBatchStatusRequest r)
     {
         if (!StatusLabels.TryParseBatch(r.Status, out var status)) throw new BadRequestException("Unknown batch status.");
-        var batch = await uow.SoftSkillBatches.GetWithUniversityGroupsAsync(id) ?? throw new NotFoundException("Batch", id);
+        await LoadAsync(id);
+        var batch = (await uow.SoftSkillBatches.GetWithUniversityGroupsAsync(id))!;
 
         var allowed = batch.Status switch
         {
+            // An institution may assign its students itself, without taking applications.
+            BatchStatus.Draft when batch.InstitutionId is not null => new[] { BatchStatus.ApplicationsOpen, BatchStatus.Selection, BatchStatus.Cancelled },
             BatchStatus.Draft => new[] { BatchStatus.ApplicationsOpen, BatchStatus.Cancelled },
             BatchStatus.ApplicationsOpen => [BatchStatus.Selection, BatchStatus.Cancelled],
             BatchStatus.Selection => [BatchStatus.Running, BatchStatus.Cancelled],
@@ -185,7 +168,6 @@ public sealed class SoftSkillBatchService(
         if (status == BatchStatus.ApplicationsOpen && batch.UniversityGroups.Count == 0)
             throw new BadRequestException("Add at least one university before opening applications.");
 
-        var from = batch.Status;
         batch.Status = status;
 
         // What the batch's move means for its applications.
@@ -214,26 +196,25 @@ public sealed class SoftSkillBatchService(
                 break;
         }
 
-        await audit.LogAsync("softskill.batch.status", "SoftSkillBatch", batch.Id, $"{batch.Code}: {from.Label()} → {status.Label()}");
         await uow.SaveChangesAsync();
         return await DtoAsync(batch.Id);
     }
 
     public async Task<SoftSkillBatchDto> AddUniversityGroupAsync(long batchId, UniversityGroupRequest r)
     {
-        var batch = await uow.SoftSkillBatches.GetWithUniversityGroupsAsync(batchId) ?? throw new NotFoundException("Batch", batchId);
+        await LoadAsync(batchId);
+        var batch = (await uow.SoftSkillBatches.GetWithUniversityGroupsAsync(batchId))!;
         if (batch.Status is not (BatchStatus.Draft or BatchStatus.ApplicationsOpen))
             throw new BadRequestException("Universities can be added only before selection starts.");
+        if (batch.InstitutionId is not null) throw new BadRequestException("This batch belongs to one institution; other universities cannot join it.");
         var university = await uow.Universities.GetByIdAsync(r.UniversityId ?? 0);
         if (university is null || !university.IsActive) throw new BadRequestException("Choose a university from the list.");
         if (!university.IsPublic) throw new BadRequestException($"{university.Name} is not a public university (cl.3).");
         if (batch.UniversityGroups.Any(c => c.UniversityId == university.Id)) throw new ConflictException($"{university.Name} is already in this batch.");
 
-        var policy = (await setup.GetSnapshotAsync()).Policy;
-        var universityGroup = new SoftSkillUniversityGroup { UniversityId = university.Id, Venue = Clean(r.Venue) };
-        await ApplyCapacityAsync(universityGroup, r.Capacity, r.OverrideReason, policy, taken: 0);
+        BatchText.CheckVenue(r.Venue);
+        var universityGroup = new SoftSkillUniversityGroup { UniversityId = university.Id, Venue = Clean(r.Venue), Capacity = Seats(r.Capacity) };
         batch.UniversityGroups.Add(universityGroup);
-        await audit.LogAsync("softskill.university_group.add", "SoftSkillBatch", batch.Id, $"{batch.Code}: {university.Name}, {universityGroup.Capacity} seats");
         await uow.SaveChangesAsync();
         return await DtoAsync(batch.Id);
     }
@@ -241,11 +222,15 @@ public sealed class SoftSkillBatchService(
     public async Task<SoftSkillBatchDto> UpdateUniversityGroupAsync(long universityGroupId, UniversityGroupRequest r)
     {
         var universityGroup = await UniversityGroupAsync(universityGroupId);
-        var policy = (await setup.GetSnapshotAsync()).Policy;
+        BatchText.CheckVenue(r.Venue);
         if (r.Capacity is not null)
-            await ApplyCapacityAsync(universityGroup, r.Capacity, r.OverrideReason, policy, await uow.SoftSkillBatches.TakenSeatsAsync(universityGroup.Id));
+        {
+            var seats = Seats(r.Capacity);
+            var taken = await uow.SoftSkillBatches.TakenSeatsAsync(universityGroup.Id);
+            if (seats < taken) throw new BadRequestException($"{taken} students are already selected here; seats cannot go below that.");
+            universityGroup.Capacity = seats;
+        }
         if (r.Venue is not null) universityGroup.Venue = Clean(r.Venue);
-        await audit.LogAsync("softskill.university_group.update", "SoftSkillUniversityGroup", universityGroup.Id, $"{universityGroup.Capacity} seats, venue {universityGroup.Venue ?? "—"}");
         await uow.SaveChangesAsync();
         return await DtoAsync(universityGroup.BatchId);
     }
@@ -256,10 +241,10 @@ public sealed class SoftSkillBatchService(
         var batch = await uow.SoftSkillBatches.GetWithUniversityGroupsAsync(universityGroup.BatchId) ?? throw new NotFoundException("Batch", universityGroup.BatchId);
         if (batch.Status is not (BatchStatus.Draft or BatchStatus.ApplicationsOpen))
             throw new BadRequestException("Universities can be removed only before selection starts.");
+        if (batch.InstitutionId is not null) throw new BadRequestException("This batch belongs to the institution. Cancel the batch instead.");
         if (await uow.SoftSkillApplications.AnyAsync(a => a.UniversityGroupId == universityGroup.Id))
             throw new ConflictException("Students have applied at this university, so it cannot be removed. Cancel the batch instead.");
         uow.SoftSkillUniversityGroups.Remove(universityGroup);
-        await audit.LogAsync("softskill.university_group.remove", "SoftSkillBatch", batch.Id, $"{batch.Code}: university {universityGroup.UniversityId}");
         await uow.SaveChangesAsync();
         return await DtoAsync(batch.Id);
     }
@@ -282,40 +267,26 @@ public sealed class SoftSkillBatchService(
             universityGroup.CoordinatorId = userId;
             await notify.NotifyAsync(userId, "You coordinate a Soft Skill university group", "Plan the sessions and follow attendance for your university's university group.", Links.SoftSkillUniversityGroup(universityGroup.Id));
         }
-        await audit.LogAsync("softskill.university_group.coordinator", "SoftSkillUniversityGroup", universityGroup.Id, $"Coordinator {(r.CoordinatorId?.ToString() ?? "removed")}");
         await uow.SaveChangesAsync();
         return await DtoAsync(universityGroup.BatchId);
     }
 
     // ---------- helpers ----------
 
-    private async Task<SoftSkillUniversityGroup> UniversityGroupAsync(long id) => await uow.SoftSkillUniversityGroups.GetByIdAsync(id) ?? throw new NotFoundException("University group", id);
-
-    private async Task ApplyCapacityAsync(SoftSkillUniversityGroup universityGroup, int? capacity, string? overrideReason, SoftSkillPolicy policy, int taken)
+    private async Task<SoftSkillBatch> LoadAsync(long id)
     {
-        var seats = capacity ?? policy.SeatsPerUniversity;
-        if (seats < 1) throw new BadRequestException("Seats must be at least 1.");
-        if (seats < taken) throw new BadRequestException($"{taken} students are already selected here; seats cannot go below that.");
-        if (seats > policy.SeatsPerUniversity)
-        {
-            await RequireOverrideAsync([$"{seats} seats is above the {policy.SeatsPerUniversity}-seat limit per university (cl.6 ক)."], overrideReason);
-            universityGroup.OverrideReason = overrideReason!.Trim();
-        }
-        else
-        {
-            universityGroup.OverrideReason = null;
-        }
-        universityGroup.Capacity = seats;
+        var batch = await uow.SoftSkillBatches.GetByIdAsync(id);
+        return batch is not null && await scope.CoversAsync(batch.InstitutionId) ? batch : throw new NotFoundException("Batch", id);
     }
 
-    /// <summary>Over a cl.6 limit: 400 "needs_override" until a reason is sent, then 403 without the override permission.</summary>
-    private async Task RequireOverrideAsync(IReadOnlyList<string> needs, string? reason)
+    private async Task<SoftSkillUniversityGroup> UniversityGroupAsync(long id)
     {
-        if (needs.Count == 0) return;
-        if (string.IsNullOrWhiteSpace(reason)) throw new BadRequestException(needs[0], "needs_override", needs);
-        if (!await permissions.HasAsync(Permissions.SoftSkill.BatchOverride))
-            throw new ForbiddenException("You do not have permission to override the seat and batch limits (cl.6).");
+        var group = await uow.SoftSkillUniversityGroups.GetByIdAsync(id);
+        var batch = group is null ? null : await uow.SoftSkillBatches.GetByIdAsync(group.BatchId);
+        return batch is not null && await scope.CoversAsync(batch.InstitutionId) ? group! : throw new NotFoundException("University group", id);
     }
+
+    private static int Seats(int? seats) => seats is { } n and >= 1 ? n : throw new BadRequestException("Enter the number of seats, at least 1.");
 
     private async Task<SoftSkillBatchDto> DtoAsync(long batchId)
     {

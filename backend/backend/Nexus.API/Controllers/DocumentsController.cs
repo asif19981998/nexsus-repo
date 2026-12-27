@@ -52,13 +52,13 @@ public class DocumentsController(IDocumentService documents, IRequirementService
     [HasPermission(Permissions.UsersView)]
     public async Task<ActionResult<List<MyDocumentDto>>> ForUser(long userId) => Ok(await documents.ListForUserAsync(userId));
 
-    /// <summary>The Commission verifies most files; a file routed to an institution is verified by that institution's accounts.</summary>
+    /// <summary>A student's institution verifies their files; the Commission verifies the rest and may step in on any file.</summary>
     [HttpPost("api/v1/documents/{id:long}/verify")]
-    [HasPermission(Permissions.UsersManage, Permissions.InstitutionDocumentsReview)]
+    [HasPermission(Permissions.DocumentsReview, Permissions.InstitutionDocumentsReview)]
     public async Task<ActionResult<MyDocumentDto>> Verify(long id) => Ok(await documents.VerifyAsync(id));
 
     [HttpPost("api/v1/documents/{id:long}/reject")]
-    [HasPermission(Permissions.UsersManage, Permissions.InstitutionDocumentsReview)]
+    [HasPermission(Permissions.DocumentsReview, Permissions.InstitutionDocumentsReview)]
     public async Task<ActionResult<MyDocumentDto>> Reject(long id, RejectDocumentRequest request) => Ok(await documents.RejectAsync(id, request.Note));
 
     /// <summary>A document's file, for its owner or a reviewer. Never cached, never sniffed by the browser.</summary>

@@ -28,16 +28,16 @@ public static class InternshipMapper
         (await uow.Documents.ListAttachedAsync(Modules.Internship, applicationId)).Select(DocumentService.ToDto).ToList();
 
     public static ApplicationDetailDto Detail(InternshipApplication a, PolicySnapshot p, DateOnly today, IReadOnlyList<MyDocumentDto>? attached = null) =>
-        new(a.Id, a.BatchId, a.Batch.Name, a.Batch.Code, Person(a.Student), a.Status.Label(), a.AppliedAt, Preferred(a), Exam(a), a.Basis,
+        new(a.Id, a.BatchId, a.Batch.Name, a.Batch.Code, a.Batch.MonthlyAllowance, Person(a.Student), a.Status.Label(), a.AppliedAt, Preferred(a), Exam(a), a.Basis,
             a.Statement,
             // Applications from before the document library carry only names.
             attached is { Count: > 0 } ? attached.Select(d => d.TypeName).ToList() : a.Documents.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             a.RejectionReason,
             a.History.OrderBy(h => h.At).ThenBy(h => h.Id).Select(h => new HistoryDto(h.Status.Label(), h.At, h.ByName, h.Note)).ToList(),
-            a.Internship is null ? null : Internship(a.Internship, p, today),
+            a.Internship is null ? null : Internship(a.Internship, a.Batch.MonthlyAllowance, p, today),
             attached ?? []);
 
-    public static InternshipDto Internship(Domain.Entities.Internships.Internship it, PolicySnapshot p, DateOnly today)
+    public static InternshipDto Internship(Domain.Entities.Internships.Internship it, decimal monthlyAllowance, PolicySnapshot p, DateOnly today)
     {
         var byDate = it.Attendance.ToDictionary(r => r.Date);
         var recent = InternshipRules.ClosedDays(it, today, p.Calendar).AsEnumerable().Reverse().Take(10)
@@ -64,7 +64,7 @@ public static class InternshipMapper
             recent,
             new TodayDto(today, inPeriod, todayRec is null ? null : new TodayRecordDto(AttendanceLabel(todayRec.Status), Time(todayRec.CheckIn), Time(todayRec.CheckOut), InternshipRules.LateMinutes(todayRec, p.Policy))),
             InternshipRules.LeaveRequests(it),
-            InternshipRules.MonthlyBills(it, today, p).OrderByDescending(b => b.Month).ToList(),
+            InternshipRules.MonthlyBills(it, monthlyAllowance, today, p).OrderByDescending(b => b.Month).ToList(),
             deadline,
             it.Report is null ? null : new ReportDto(it.Report.Text, it.Report.SubmittedAt, it.Report.Status.Label(), it.Report.ReviewNote,
                 DateOnly.FromDateTime(it.Report.SubmittedAt.AddHours(6)) > deadline),

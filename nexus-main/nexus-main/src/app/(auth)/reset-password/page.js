@@ -55,7 +55,7 @@ function ResetPasswordForm() {
 
   if (linkMissing) {
     return (
-      <AuthCard title="Reset link needed" subtitle="Open this page from the link in your password-reset email.">
+      <AuthCard title="Reset link needed" subtitle="Open this page from the link you got by email.">
         <Link href="/forgot-password">
           <Button className="w-full">Send me a reset link</Button>
         </Link>

@@ -12,7 +12,7 @@ namespace Nexus.Application.Services.Internships;
 
 /// <summary>
 /// Running internships: transfer, attendance, report, evaluation, completion, certificate, termination.
-/// A caller with <see cref="Permissions.InternViewAll"/> reaches every intern; one with only
+/// A caller with <see cref="Permissions.InternViewAll"/> reaches every intern (an institution, those of its own batches); one with only
 /// <see cref="Permissions.InternViewAssigned"/> reaches the interns they mentor.
 /// </summary>
 public interface IInternService
@@ -33,7 +33,7 @@ public interface IInternService
 
 public sealed class InternService(
     IUnitOfWork uow, ISetupService setup, IPermissionService permissions, ICurrentUserService me, IClock clock,
-    IAuditService audit, INotificationService notify, ApplicationWorkflow workflow) : IInternService
+    INotificationService notify, ApplicationWorkflow workflow, IInstitutionScope scope) : IInternService
 {
     public async Task<List<InternListItemDto>> ListAsync(string? status)
     {
@@ -44,7 +44,7 @@ public sealed class InternService(
             statuses = [s];
         }
 
-        var apps = await uow.Applications.ListInternsAsync(statuses, await MentorScopeAsync());
+        var apps = await uow.Applications.ListInternsAsync(statuses, await MentorScopeAsync(), await scope.IdAsync());
         var snap = await setup.GetSnapshotAsync();
         var today = clock.Today;
         return apps
@@ -81,8 +81,7 @@ public sealed class InternService(
         it.DepartmentId = dept.Id;
         it.MentorId = mentorId;
         it.Placements.Add(new InternshipPlacement { DepartmentId = dept.Id, MentorId = mentorId, From = clock.Today, Note = reason });
-        await audit.LogAsync("intern.transfer", "InternshipApplication", id, $"→ {dept.Name}: {reason}");
-        await notify.NotifyAsync(app.StudentId, "Department transfer", $"UGC moved you to {dept.Name}.", Links.Student);
+        await notify.NotifyAsync(app.StudentId, "Department transfer", $"You now work in {dept.Name}.", Links.Student);
         if (mentorId is { } m && m != me.UserId)
             await notify.NotifyAsync(m, "Intern assigned to you", $"{app.Student.FullName} now works in {dept.Name} under your supervision.", Links.Intern(app.Id));
         await uow.SaveChangesAsync();
@@ -109,7 +108,6 @@ public sealed class InternService(
         rec.DecidedById = me.UserId;
 
         var date = rec.Date.ToString("dd MMM yyyy");
-        await audit.LogAsync(r.Approve ? "leave.approve" : "leave.reject", "InternshipApplication", id, rec.Date.ToString("yyyy-MM-dd"));
         await notify.NotifyAsync(app.StudentId, r.Approve ? "Leave approved" : "Leave rejected",
             $"Your leave request for {date} was {(r.Approve ? "approved" : "rejected; it counts as an unapproved absence")}.", Links.Student);
         await uow.SaveChangesAsync();
@@ -130,14 +128,6 @@ public sealed class InternService(
 
         var rec = it.Attendance.FirstOrDefault(a => a.Date == date);
 
-        // Marking an absence can replace a sign-in or a leave request; record what was there so the change is traceable.
-        var replaced = rec switch
-        {
-            null => null,
-            { Status: AttendanceStatus.Present } => $"replaces sign-in {InternshipMapper.Time(rec.CheckIn) ?? "?"}–{InternshipMapper.Time(rec.CheckOut) ?? "?"}",
-            _ => $"replaces {InternshipMapper.AttendanceLabel(rec.Status).ToLowerInvariant()}{(rec.Approved ? " (approved)" : "")}",
-        };
-
         if (rec is null)
         {
             rec = new AttendanceRecord { Date = date };
@@ -149,15 +139,15 @@ public sealed class InternService(
         rec.Reason = reason;
         rec.DecidedById = me.UserId;
 
-        await audit.LogAsync("attendance.mark_absent", "InternshipApplication", id, $"{date:yyyy-MM-dd} ({(r.Approved ? "approved" : "unapproved")}){(replaced is null ? "" : $"; {replaced}")}");
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
 
-    /// <summary>Admin only: correct a day's sign-in and sign-out times (forgotten punch, wrong time). The change is audited.</summary>
+    /// <summary>Administrators and, for their own interns, institutions: correct a day's sign-in and sign-out times (forgotten punch, wrong time).</summary>
     public async Task<ApplicationDetailDto> SetAttendanceTimesAsync(long id, SetAttendanceTimesRequest r)
     {
-        if (await uow.Users.GetRoleNameAsync(me.RequireUserId()) != Roles.Admin)
+        var role = await uow.Users.GetRoleNameAsync(me.RequireUserId());
+        if (role is not (Roles.Admin or Roles.Institution))
             throw new ForbiddenException("Only an administrator can change sign-in and sign-out times.");
 
         var app = await LoadAsync(id);
@@ -179,7 +169,6 @@ public sealed class InternService(
         if (reason.Length < 5) throw new BadRequestException("Give the reason for the change.");
 
         var rec = it.Attendance.FirstOrDefault(a => a.Date == date);
-        var before = rec is null ? "no record" : $"{rec.Status} {rec.CheckIn:HH\\:mm}-{rec.CheckOut:HH\\:mm}";
         if (rec is null)
         {
             rec = new AttendanceRecord { Date = date };
@@ -193,12 +182,10 @@ public sealed class InternService(
         rec.CheckInAtUtc = BangladeshClock.ToUtc(date, checkIn);
         rec.CheckOut = checkOut;
         rec.CheckOutAtUtc = checkOut is { } o ? BangladeshClock.ToUtc(date, o) : null;
-        var note = $"Times edited by admin: {reason}";
+        var note = $"Times edited by {(role == Roles.Admin ? "admin" : "the institution")}: {reason}";
         rec.Note = note.Length > 200 ? note[..200] : note;
         rec.DecidedById = me.UserId;
 
-        await audit.LogAsync("attendance.set_times", "InternshipApplication", id,
-            $"{date:yyyy-MM-dd} {before} -> {checkIn:HH\\:mm}-{(checkOut is { } c ? c.ToString("HH\\:mm") : "open")}: {reason}");
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
@@ -217,7 +204,6 @@ public sealed class InternService(
         report.ReviewNote = note;
         report.ReviewedById = me.UserId;
         report.ReviewedAt = clock.UtcNow;
-        await audit.LogAsync(r.Accept ? "report.accept" : "report.revise", "InternshipApplication", id, note);
         await notify.NotifyAsync(app.StudentId, r.Accept ? "Report accepted" : "Report needs revision",
             r.Accept ? "Your final report was accepted." : note, Links.Student, email: !r.Accept);
         await uow.SaveChangesAsync();
@@ -248,15 +234,6 @@ public sealed class InternService(
             throw new BadRequestException($"The recommendation can have at most {InternshipEvaluation.MaxRecommendationLength} characters.");
 
         var total = scores.Sum(s => s.Score);
-        // Keep what is being replaced in the audit, so an overwritten evaluation can still be traced (FR-X1).
-        string? replaced = null;
-        if (it.Evaluation is { } old)
-        {
-            var keyById = criteria.ToDictionary(c => c.Id, c => c.Key);
-            var oldScores = string.Join(", ", old.Scores.Select(s => $"{keyById.GetValueOrDefault(s.CriterionId, s.CriterionId.ToString())} {s.Score}"));
-            replaced = $"; replaced {old.Total}/100 by {old.Evaluator?.FullName ?? "unknown"} on {old.EvaluatedAt:yyyy-MM-dd} ({oldScores}); " +
-                       $"old recommendation: \"{old.Recommendation}\"";
-        }
         if (it.Evaluation is null)
         {
             it.Evaluation = new InternshipEvaluation { Recommendation = recommendation, Total = total, EvaluatorId = me.UserId, EvaluatedAt = clock.UtcNow, Scores = scores };
@@ -271,7 +248,6 @@ public sealed class InternService(
             it.Evaluation.EvaluatedAt = clock.UtcNow;
         }
 
-        await audit.LogAsync("evaluation.submit", "InternshipApplication", id, $"Total {total}/100{replaced}");
         await uow.SaveChangesAsync();
         return await DetailAsync(await LoadAsync(id));
     }
@@ -289,7 +265,7 @@ public sealed class InternService(
             if (value is not { } v || v < 0 || v > AllowanceBill.MaxCriterionScore)
                 throw new BadRequestException($"{label}: score must be 0–{AllowanceBill.MaxCriterionScore}.");
         var score = parts.Sum(p => p.Value!.Value);
-        var view = InternshipRules.MonthlyBills(app.Internship, clock.Today, await setup.GetSnapshotAsync()).First(b => b.Month == month);
+        var view = InternshipRules.MonthlyBills(app.Internship, app.Batch.MonthlyAllowance, clock.Today, await setup.GetSnapshotAsync()).First(b => b.Month == month);
         if (r.AbsentDays is not { } absent || absent < 0 || absent > view.PeriodDays)
             throw new BadRequestException($"Absent days must be 0–{view.PeriodDays} (the month's working days in the internship).");
         var note = r.Note?.Trim();
@@ -297,7 +273,6 @@ public sealed class InternService(
         if (note.Length > AllowanceBill.MaxEvaluationNoteLength)
             throw new BadRequestException($"The note can have at most {AllowanceBill.MaxEvaluationNoteLength} characters.");
 
-        var replaced = bill.EvaluatedAt is null ? "" : $"; replaced {bill.Score}/100, {bill.AbsentDays?.ToString() ?? "?"} absent, by {bill.EvaluatedByName} on {bill.EvaluatedAt:yyyy-MM-dd}: \"{bill.EvaluationNote}\"";
         bill.Score = score;
         bill.AttendanceScore = r.Attendance;
         bill.ConductScore = r.Conduct;
@@ -308,9 +283,10 @@ public sealed class InternService(
         bill.EvaluatedAt = clock.UtcNow;
         bill.EvaluatedById = me.UserId;
         bill.EvaluatedByName = me.FullName;
-        await audit.LogAsync("bill.evaluate", "InternshipApplication", id, $"{month}: {score}/100 (attendance {r.Attendance}, conduct {r.Conduct}, discipline {r.Discipline}, work skill {r.WorkSkill}), {absent} absent day(s) (register: {view.Attendance.Unapproved} unapproved){replaced}");
+        // An approval was for the earlier evaluation.
+        PayoutRules.ClearApproval(bill);
         await notify.NotifyAsync(app.StudentId, "Monthly report evaluated", $"Your report for {month} scored {score}/100.", Links.Student);
-        await notify.NotifyHoldersAsync(Permissions.BillPay, "Allowance ready to pay", $"{app.Student.FullName}'s allowance for {month} is evaluated.", Links.Intern(app.Id, "allowance", month));
+        await notify.NotifyHoldersAsync(Permissions.BillApprove, app.Batch.InstitutionId, "Allowance to approve", $"{app.Student.FullName}'s allowance for {month} is evaluated and waits for approval.", Links.Intern(app.Id, "allowance", month));
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
@@ -321,7 +297,6 @@ public sealed class InternService(
         if (app.Status != ApplicationStatus.Active) throw new BadRequestException("Only active internships can be marked complete.");
         var policy = (await setup.GetSnapshotAsync()).Policy;
         workflow.SetStatus(app, ApplicationStatus.Completed, "Internship period finished");
-        await audit.LogAsync("intern.complete", "InternshipApplication", id, "Marked complete");
         await notify.NotifyAsync(app.StudentId, "Internship completed",
             $"Submit your final report within {policy.ReportWorkingDays} working days of the end date.", Links.Student);
         await uow.SaveChangesAsync();
@@ -345,7 +320,6 @@ public sealed class InternService(
             it.CertificateGrade = outcome.Grade;
             it.CertificateIssuedAt = clock.UtcNow;
             workflow.SetStatus(app, ApplicationStatus.Certified, $"Grade: {outcome.Grade}");
-            await audit.LogAsync("certificate.issue", "InternshipApplication", id, $"{it.CertificateNumber} — {outcome.Grade}");
             await notify.NotifyAsync(app.StudentId, "Certificate issued", $"Your UGC internship certificate ({outcome.Grade}) is ready.", Links.Student, email: true);
             result = new IssueOutcomeResult(true, outcome.Grade, []);
         }
@@ -354,7 +328,6 @@ public sealed class InternService(
             it.OutcomeResult = ApplicationStatus.NotCertified.Label();
             it.OutcomeReasons = string.Join('\n', outcome.Reasons);
             workflow.SetStatus(app, ApplicationStatus.NotCertified, string.Join(' ', outcome.Reasons));
-            await audit.LogAsync("certificate.deny", "InternshipApplication", id, string.Join(' ', outcome.Reasons));
             await notify.NotifyAsync(app.StudentId, "Internship outcome", "The required standard was not met, so no certificate is issued.", Links.Student, email: true);
             result = new IssueOutcomeResult(false, null, outcome.Reasons);
         }
@@ -372,11 +345,10 @@ public sealed class InternService(
         app.Internship!.OutcomeResult = ApplicationStatus.Terminated.Label();
         app.Internship.OutcomeReasons = reason;
         workflow.SetStatus(app, ApplicationStatus.Terminated, reason);
-        await audit.LogAsync("intern.terminate", "InternshipApplication", id, reason);
         await notify.NotifyAsync(app.StudentId, "Internship terminated", reason, Links.Student, email: true);
         if (app.Internship.MentorId is { } mentorId)
             await notify.NotifyAsync(mentorId, "Intern's internship terminated",
-                $"UGC terminated {app.Student.FullName}'s internship. Reason: {reason}", Links.Intern(app.Id), email: true);
+                $"{app.Student.FullName}'s internship was terminated. Reason: {reason}", Links.Intern(app.Id), email: true);
         await uow.SaveChangesAsync();
         return await DetailAsync(app);
     }
@@ -394,9 +366,8 @@ public sealed class InternService(
     private async Task<InternshipApplication> LoadAsync(long id)
     {
         var app = await uow.Applications.GetDetailAsync(id);
-        if (app?.Internship is null) throw new NotFoundException("Intern", id);
-        var scope = await MentorScopeAsync();
-        if (scope is { } mentorId && app.Internship.MentorId != mentorId) throw new ForbiddenException("This intern is not assigned to you.");
+        if (app?.Internship is null || !await scope.CoversAsync(app.Batch.InstitutionId)) throw new NotFoundException("Intern", id);
+        if (await MentorScopeAsync() is { } mentorId && app.Internship.MentorId != mentorId) throw new ForbiddenException("This intern is not assigned to you.");
         return app;
     }
 

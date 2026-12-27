@@ -18,7 +18,7 @@ export function sampleData(today) {
       unread: 3,
       items: [
         { id: 1, title: "New UGC internship application", body: "Tanvir Hasan applied to 2027 Batch 1.", link: "/internship/manage?tab=applications", isRead: false, createdAt: ago(2) },
-        { id: 2, title: "Allowance ready to pay", body: "Nusrat Jahan's allowance for last month is evaluated.", link: "/internship/manage?tab=stipend", isRead: false, createdAt: ago(20) },
+        { id: 2, title: "Allowance ready to pay", body: "Nusrat Jahan's allowance for last month is approved.", link: "/internship/manage?tab=stipend", isRead: false, createdAt: ago(20) },
         { id: 3, title: "Monitoring visit planned", body: "You visit RUET on the next session day.", link: "/softskill/monitoring", isRead: false, createdAt: ago(30) },
         { id: 4, title: "Document verified", body: "Your National ID was verified.", link: "/account/documents", isRead: true, createdAt: ago(50) },
         { id: 5, title: "Session scheduled", body: "Communication skills, Session 4, at CUET.", link: null, isRead: true, createdAt: ago(75) },
@@ -44,7 +44,7 @@ export function sampleData(today) {
       actions: [
         { count: 6, label: "applications to screen", tab: "applications" },
         { count: 2, label: "selected candidates to place in a department", tab: "applications" },
-        { count: 4, label: "allowance bills ready to pay", tab: "stipend" },
+        { count: 4, label: "approved allowance bills to pay", tab: "stipend" },
       ],
       funnel: [
         { status: "Submitted", count: 6 },
@@ -69,6 +69,7 @@ export function sampleData(today) {
       activeTrainees: 138,
       trainersPending: 3,
       stipendsReady: 21,
+      stipendsToApprove: 9,
       certified: 64,
       funnel: [
         { status: "Submitted", count: 12 },
@@ -89,6 +90,10 @@ export function sampleData(today) {
       { id: 201, fullName: "Tanvir Hasan", role: "Student", university: "University of Dhaka", documentsToReview: 3, waitingSince: ago(5) },
       { id: 202, fullName: "Mehedi Hasan", role: "Trainer", university: "RUET", documentsToReview: 2, waitingSince: ago(26) },
       { id: 203, fullName: "Sadia Afrin", role: "Student", university: "Jahangirnagar University", documentsToReview: 1, waitingSince: ago(52) },
+    ],
+
+    accountRequests: [
+      { id: 211, fullName: "Kamrul Islam", role: "Admin", duty: "Accounts", requestedById: 212, requestedBy: "Farhana Akter", requestedAt: ago(20) },
     ],
 
     internship: {
@@ -167,7 +172,7 @@ export function sampleData(today) {
     honoraria: [
       { status: "Paid", amount: 12000 },
       { status: "Paid", amount: 6000 },
-      { status: "Due", amount: 9000 },
+      { status: "Ready to pay", amount: 9000 },
       { status: "Rate not set", amount: 0 },
     ],
 

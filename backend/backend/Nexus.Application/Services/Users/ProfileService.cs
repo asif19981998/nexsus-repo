@@ -25,6 +25,12 @@ public interface IProfileService
     /// <summary>Makes a bachelor's degree or higher the line the UGC Internship's cl.7 check reads.</summary>
     Task<MyProfileDto> SetMainEducationAsync(long id);
 
+    // The same education changes made for a student by their institution. The caller checks that the student is theirs.
+    Task<MyProfileDto> GetForAsync(long userId);
+    Task<MyProfileDto> AddEducationForAsync(long userId, EducationRequest request);
+    Task<MyProfileDto> UpdateEducationForAsync(long userId, long id, EducationRequest request);
+    Task<MyProfileDto> DeleteEducationForAsync(long userId, long id);
+
     /// <summary>A Trainer account's workplace: university, designation, department.</summary>
     Task<MyProfileDto> UpdateTrainerProfileAsync(TrainerProfileRequest request);
 }
@@ -36,15 +42,20 @@ public interface IProfileService
 /// A trainer's university is locked the same way once a registration is waiting or approved.
 /// Identity verification stays with the administrator.
 /// </summary>
-public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClock clock, IAuditService audit) : IProfileService
+public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClock clock) : IProfileService
 {
     private const string LockedMessage = "An application in progress relies on your main education, so it cannot change now. Contact the administrator.";
 
     public async Task<MyProfileDto> GetMineAsync() => await BuildAsync(me.RequireUserId());
+    public Task<MyProfileDto> GetForAsync(long userId) => BuildAsync(userId);
 
-    public async Task<MyProfileDto> AddEducationAsync(EducationRequest r)
+    public Task<MyProfileDto> AddEducationAsync(EducationRequest r) => AddEducationForAsync(me.RequireUserId(), r);
+    public Task<MyProfileDto> UpdateEducationAsync(long id, EducationRequest r) => UpdateEducationForAsync(me.RequireUserId(), id, r);
+    public Task<MyProfileDto> DeleteEducationAsync(long id) => DeleteEducationForAsync(me.RequireUserId(), id);
+
+    public async Task<MyProfileDto> AddEducationForAsync(long userId, EducationRequest r)
     {
-        var userId = me.RequireUserId();
+        var before = await MainFactsAsync(userId);
         var e = new Education { UserId = userId, Institution = "" };
         await ApplyAsync(e, r);
         var hasMain = await uow.Educations.AnyAsync(x => x.UserId == userId && x.IsMain);
@@ -57,58 +68,68 @@ public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClo
         }
         e.IsMain = makeMain;
         await uow.Educations.AddAsync(e);
-        await audit.LogAsync("education.add", "Education", null, Describe(e));
         await uow.SaveChangesAsync();
-        // The main line decides which institution reviews the university documents still waiting.
-        await uow.Documents.RerouteWaitingAsync(userId: userId);
+        await AfterEducationChangeAsync(userId, before);
         return await BuildAsync(userId);
     }
 
-    public async Task<MyProfileDto> UpdateEducationAsync(long id, EducationRequest r)
+    public async Task<MyProfileDto> UpdateEducationForAsync(long userId, long id, EducationRequest r)
     {
-        var userId = me.RequireUserId();
+        var before = await MainFactsAsync(userId);
         var e = await MineAsync(id, userId);
         if (e.IsMain && await IsMainLockedAsync(userId)) throw new ConflictException(LockedMessage);
         await ApplyAsync(e, r);
         if (e.IsMain && !Education.IsTertiary(e.Level))
             throw new BadRequestException("The main line must be a bachelor's degree or higher. Make another line the main one first.");
-        await audit.LogAsync("education.update", "Education", e.Id, Describe(e));
         await uow.SaveChangesAsync();
-        // The main line decides which institution reviews the university documents still waiting.
-        await uow.Documents.RerouteWaitingAsync(userId: userId);
+        await AfterEducationChangeAsync(userId, before);
         return await BuildAsync(userId);
     }
 
-    public async Task<MyProfileDto> DeleteEducationAsync(long id)
+    public async Task<MyProfileDto> DeleteEducationForAsync(long userId, long id)
     {
-        var userId = me.RequireUserId();
+        var before = await MainFactsAsync(userId);
         var e = await MineAsync(id, userId);
         if (e.IsMain && await IsMainLockedAsync(userId)) throw new ConflictException(LockedMessage);
         uow.Educations.Remove(e);
-        await audit.LogAsync("education.delete", "Education", e.Id, Describe(e));
         await uow.SaveChangesAsync();
-        // The main line decides which institution reviews the university documents still waiting.
-        await uow.Documents.RerouteWaitingAsync(userId: userId);
+        await AfterEducationChangeAsync(userId, before);
         return await BuildAsync(userId);
     }
 
     public async Task<MyProfileDto> SetMainEducationAsync(long id)
     {
         var userId = me.RequireUserId();
+        var before = await MainFactsAsync(userId);
         var e = await MineAsync(id, userId);
         if (e.IsMain) return await BuildAsync(userId);
         if (!Education.IsTertiary(e.Level)) throw new BadRequestException("Only a bachelor's degree or higher can be the main line.");
         if (await IsMainLockedAsync(userId)) throw new ConflictException(LockedMessage);
         await ClearMainAsync(userId);
         e.IsMain = true;
-        await audit.LogAsync("education.main", "Education", e.Id, Describe(e));
         await uow.SaveChangesAsync();
-        // The main line decides which institution reviews the university documents still waiting.
-        await uow.Documents.RerouteWaitingAsync(userId: userId);
+        await AfterEducationChangeAsync(userId, before);
         return await BuildAsync(userId);
     }
 
     // ---------- helpers ----------
+
+    /// <summary>What a reviewer compares academic documents with. A different value means they must be checked again.</summary>
+    private sealed record MainFacts(long? UniversityId, EducationLevel Level, EducationStatus Status, int? CurrentYear, DateOnly? ResultMonth, string? Programme);
+
+    private async Task<MainFacts?> MainFactsAsync(long userId) =>
+        (await uow.Users.GetAcademicAsync(userId)).Main is { } m
+            ? new MainFacts(m.UniversityId, m.Level, m.Status, m.CurrentYear, m.ResultMonth, m.Programme) : null;
+
+    /// <summary>
+    /// The main line decides which institution reviews the files still waiting. When the person changes it themself,
+    /// academic documents already verified against the old line wait for verification again.
+    /// </summary>
+    private async Task AfterEducationChangeAsync(long userId, MainFacts? before)
+    {
+        if (userId == me.UserId && before != await MainFactsAsync(userId)) await uow.Documents.ReopenAcademicAsync(userId);
+        await uow.Documents.RerouteWaitingAsync(userId: userId);
+    }
 
     private async Task<Education> MineAsync(long id, long userId)
     {
@@ -162,7 +183,6 @@ public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClo
         profile.EmployeeId = string.IsNullOrEmpty(employeeId) ? null : employeeId;
         if (existing is null) await uow.TrainerProfiles.AddAsync(profile);
         user.Designation = designation;
-        await audit.LogAsync("trainer.profile", "TrainerProfile", existing?.Id, $"{university.Name}, {designation}");
         await uow.SaveChangesAsync();
         return await BuildAsync(userId);
     }
@@ -244,10 +264,6 @@ public sealed class ProfileService(IUnitOfWork uow, ICurrentUserService me, IClo
     public static EducationDto ToDto(Education e) =>
         new(e.Id, e.Level.ToString(), e.Institution, e.Programme, e.Status.ToString(), e.CurrentYear,
             e.ResultMonth?.ToString("yyyy-MM", CultureInfo.InvariantCulture), e.Result, e.IsMain, e.UniversityId);
-
-    private static string Describe(Education e) =>
-        $"{e.Level}, {e.Institution}{(e.Programme is null ? "" : ", " + e.Programme)}, {e.Status}" +
-        $"{(e.CurrentYear is null ? "" : $", year {e.CurrentYear}")}{(e.ResultMonth is null ? "" : $", {e.ResultMonth:yyyy-MM}")}";
 
     private static string? Text(string? value, string field, bool required)
     {

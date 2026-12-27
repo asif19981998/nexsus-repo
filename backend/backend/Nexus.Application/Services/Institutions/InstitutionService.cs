@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using Nexus.Application.Common;
 using Nexus.Application.Data;
 using Nexus.Application.Dtos.Institutions;
 using Nexus.Application.Dtos.Users;
@@ -16,7 +17,7 @@ public interface IInstitutionService
     Task<List<InstitutionListItemDto>> ListAsync(string? search);
     Task<InstitutionDetailDto> GetAsync(long id);
 
-    /// <summary>Registers an institution together with its primary account (role Institution). Both or neither are saved.</summary>
+    /// <summary>Registers an institution together with its one account (role Institution). Both or neither are saved.</summary>
     Task<InstitutionDetailDto> CreateAsync(CreateInstitutionRequest request);
 
     Task<InstitutionDetailDto> UpdateAsync(long id, InstitutionRequest request);
@@ -24,15 +25,18 @@ public interface IInstitutionService
     /// <summary>An inactive institution leaves the university list and hands its waiting files back to the Commission.</summary>
     Task<InstitutionDetailDto> SetActiveAsync(long id, bool isActive);
 
-    /// <summary>Another account for the institution (a second verifier).</summary>
+    /// <summary>
+    /// The institution's account, when it has none: the first one was refused, or the old one was deactivated on the Users page.
+    /// </summary>
     Task<InstitutionDetailDto> AddAccountAsync(long id, InstitutionAccountRequest request);
 }
 
 /// <summary>
 /// Institutions are the universities on the list (<see cref="University"/>). Registering one with an account makes that
-/// institution, not the Commission, verify the university-issued documents of students whose main education is there.
+/// institution, not the Commission, verify the documents of students whose main education is there.
 /// </summary>
-public sealed class InstitutionService(IUnitOfWork uow, IUserService users, IAuditService audit) : IInstitutionService
+public sealed class InstitutionService(
+    IUnitOfWork uow, IUserService users, IClock clock) : IInstitutionService
 {
     public async Task<List<InstitutionListItemDto>> ListAsync(string? search)
     {
@@ -41,8 +45,8 @@ public sealed class InstitutionService(IUnitOfWork uow, IUserService users, IAud
         var waiting = await uow.Documents.CountWaitingByInstitutionAsync();
         var s = search?.Trim();
         return all
-            // Only institutions created here (they always have an account); bare rows from older data are not institutions.
-            .Where(u => accounts[u.Id].Any())
+            // Bare rows from older data are not institutions.
+            .Where(u => u.RegisteredAt is not null || accounts[u.Id].Any())
             .Where(u => string.IsNullOrEmpty(s)
                 || u.Name.Contains(s, StringComparison.OrdinalIgnoreCase)
                 || (u.ShortName?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
@@ -52,7 +56,7 @@ public sealed class InstitutionService(IUnitOfWork uow, IUserService users, IAud
             {
                 var list = accounts[u.Id].ToList();
                 return new InstitutionListItemDto(u.Id, u.Name, u.NameBn, u.ShortName, u.IsPublic, u.IsActive,
-                    list.Count, list.Count(a => a.IsActive), list.FirstOrDefault()?.Email, waiting.GetValueOrDefault(u.Id));
+                    list.Any(a => a.IsActive), list.FirstOrDefault(a => a.IsActive || a.AwaitingApproval)?.Email, waiting.GetValueOrDefault(u.Id), list.Any(a => a.AwaitingApproval));
             })
             .ToList();
     }
@@ -62,14 +66,16 @@ public sealed class InstitutionService(IUnitOfWork uow, IUserService users, IAud
         var u = await uow.Universities.GetByIdAsync(id) ?? throw new NotFoundException("Institution", id);
         var accounts = await uow.Users.ListInstitutionAccountsAsync(id);
         var waiting = (await uow.Documents.CountWaitingByInstitutionAsync()).GetValueOrDefault(id);
+        var askers = await uow.Users.GetNamesAsync(accounts.Where(a => a.AwaitingApproval).Select(a => a.CreatedById).OfType<long>().ToList());
         return new InstitutionDetailDto(u.Id, u.Name, u.NameBn, u.ShortName, u.IsPublic, u.IsActive,
             u.Address, u.ContactEmail, u.ContactPhone, u.Website, waiting,
-            accounts.Select((a, i) => new InstitutionAccountDto(a.Id, a.FullName, a.Email!, a.PhoneNumber, a.Designation, a.IsActive, i == 0, a.CreatedAt)).ToList());
+            accounts.Select(a => new InstitutionAccountDto(a.Id, a.FullName, a.Email!, a.PhoneNumber, a.Designation, a.IsActive, a.CreatedAt,
+                a.AwaitingApproval, a.AwaitingApproval ? a.CreatedById : null, a.AwaitingApproval ? askers.GetValueOrDefault(a.CreatedById ?? 0) : null)).ToList());
     }
 
     public async Task<InstitutionDetailDto> CreateAsync(CreateInstitutionRequest r)
     {
-        if (r.Account is null) throw new BadRequestException("Enter the primary account: the person who will verify documents.");
+        if (r.Account is null) throw new BadRequestException("Enter the institution's account.");
 
         // A row with this name but no account (from older data, which Soft Skill groups and education lines may point
         // at) becomes the institution, so nothing is duplicated and those links keep working.
@@ -81,11 +87,11 @@ public sealed class InstitutionService(IUnitOfWork uow, IUserService users, IAud
         var institution = existing is null ? new University { Name = "" } : await uow.Universities.GetByIdAsync(existing.Id) ?? throw new NotFoundException("Institution", existing.Id);
         await ApplyAsync(institution, r, existing?.Id);
         institution.IsActive = true;
+        institution.RegisteredAt ??= clock.UtcNow;
 
-        // The institution and its first account are saved together: a bad email or password leaves nothing behind.
+        // The institution and its account are saved together: a bad email leaves nothing behind.
         await using var tx = await uow.BeginTransactionAsync();
         if (existing is null) await uow.Universities.AddAsync(institution);
-        await audit.LogAsync("institution.create", "University", existing?.Id, existing is null ? institution.Name : $"{institution.Name} (existing list entry)");
         await uow.SaveChangesAsync();
         await CreateAccountAsync(institution, r.Account);
         await tx.CommitAsync();
@@ -96,7 +102,6 @@ public sealed class InstitutionService(IUnitOfWork uow, IUserService users, IAud
     {
         var institution = await uow.Universities.GetByIdAsync(id) ?? throw new NotFoundException("Institution", id);
         await ApplyAsync(institution, r, id);
-        await audit.LogAsync("institution.update", "University", id, institution.Name);
         await uow.SaveChangesAsync();
         return await GetAsync(id);
     }
@@ -105,7 +110,6 @@ public sealed class InstitutionService(IUnitOfWork uow, IUserService users, IAud
     {
         var institution = await uow.Universities.GetByIdAsync(id) ?? throw new NotFoundException("Institution", id);
         institution.IsActive = isActive;
-        await audit.LogAsync(isActive ? "institution.activate" : "institution.deactivate", "University", id, institution.Name);
         await uow.SaveChangesAsync();
         await uow.Documents.RerouteWaitingAsync(institutionId: id);
         return await GetAsync(id);
@@ -121,15 +125,14 @@ public sealed class InstitutionService(IUnitOfWork uow, IUserService users, IAud
 
     // ---------- helpers ----------
 
-    /// <summary>Through the user service, so the account gets the same checks, audit row and welcome email as any other.</summary>
+    /// <summary>Through the user service, so the account gets the same checks and approval as any other.</summary>
     private Task<UserDetailDto> CreateAccountAsync(University institution, InstitutionAccountRequest a) =>
         users.CreateAsync(new CreateUserRequest
         {
             FullName = a.FullName,
             Email = a.Email,
             Phone = a.Phone,
-            Password = a.Password,
-            Designation = string.IsNullOrWhiteSpace(a.Designation) ? $"Document verification, {institution.ShortName ?? institution.Name}" : a.Designation,
+            Designation = string.IsNullOrWhiteSpace(a.Designation) ? $"Head of office, {institution.ShortName ?? institution.Name}" : a.Designation,
             Role = Roles.Institution,
             InstitutionId = institution.Id,
         });

@@ -14,7 +14,7 @@ namespace Nexus.Application.Services.SoftSkills;
 /// The work inside one university group: the schedule (cl.8, cl.13), attendance and leave (cl.11 চ, ছ), assessments (cl.14 ক),
 /// the learning reports (cl.11 ঝ) and the university's final report (cl.14 ঙ).
 /// The coordinator (cl.12 গ) does all of it; a trainer takes attendance at their own sessions and enters marks;
-/// the Commission can act on any university group.
+/// the Commission can act on any university group, an institution on those of its own batches.
 /// </summary>
 public interface ISoftSkillUniversityGroupService
 {
@@ -37,7 +37,7 @@ public interface ISoftSkillUniversityGroupService
 
 public sealed class SoftSkillUniversityGroupService(
     IUnitOfWork uow, ISoftSkillSetupService setup, IPermissionService permissions, ICurrentUserService me, IClock clock,
-    IAuditService audit, INotificationService notify) : ISoftSkillUniversityGroupService
+    INotificationService notify, IInstitutionScope scope) : ISoftSkillUniversityGroupService
 {
     private sealed record Access(long UserId, bool Coordinate, bool EnterMarks, bool AttendanceAll, bool IsTrainer, bool Monitor, bool ManageMonitoring);
 
@@ -45,7 +45,7 @@ public sealed class SoftSkillUniversityGroupService(
     {
         var userId = me.RequireUserId();
         var all = await permissions.HasAsync(Permissions.SoftSkill.UniversityGroupViewAll) || await permissions.HasAsync(Permissions.SoftSkill.UniversityGroupManageAll);
-        var universityGroups = await uow.SoftSkillUniversityGroups.ListAsync(batchId, all ? null : userId);
+        var universityGroups = await uow.SoftSkillUniversityGroups.ListAsync(batchId, all ? null : userId, await scope.IdAsync());
         var taken = await uow.SoftSkillBatches.TakenSeatsByUniversityGroupAsync();
         return universityGroups.Select(c => SoftSkillMapper.UniversityGroup(c, taken.GetValueOrDefault(c.Id))).ToList();
     }
@@ -65,7 +65,6 @@ public sealed class SoftSkillUniversityGroupService(
         var session = new SoftSkillSession { UniversityGroupId = c.Id };
         await ApplySessionAsync(c, session, r);
         c.Sessions.Add(session);
-        await audit.LogAsync("softskill.session.add", "SoftSkillUniversityGroup", c.Id, Describe(session));
         if (session.TrainerId != access.UserId)
             await notify.NotifyAsync(session.TrainerId, "Soft Skill session assigned",
                 $"{session.Topic.Name} on {session.Date:dd MMM yyyy}, {SoftSkillMapper.Time(session.StartTime)} at {c.University.Name}.", Links.SoftSkillTrainer);
@@ -80,7 +79,6 @@ public sealed class SoftSkillUniversityGroupService(
         var session = SessionOf(c, sessionId);
         if (session.Status != SessionStatus.Scheduled) throw new BadRequestException("Only a scheduled session can be changed.");
         await ApplySessionAsync(c, session, r);
-        await audit.LogAsync("softskill.session.update", "SoftSkillUniversityGroup", c.Id, Describe(session));
         await uow.SaveChangesAsync();
         return await DetailAsync(c, access);
     }
@@ -92,7 +90,6 @@ public sealed class SoftSkillUniversityGroupService(
         var session = SessionOf(c, sessionId);
         if (session.Status != SessionStatus.Scheduled) throw new BadRequestException("Only a scheduled session can be cancelled.");
         session.Status = SessionStatus.Cancelled;
-        await audit.LogAsync("softskill.session.cancel", "SoftSkillUniversityGroup", c.Id, Describe(session));
         await uow.SaveChangesAsync();
         return await DetailAsync(c, access);
     }
@@ -152,8 +149,6 @@ public sealed class SoftSkillUniversityGroupService(
             rec.MarkedAt = clock.UtcNow;
         }
         session.Status = SessionStatus.Held;
-        var present = session.Attendance.Count(a => a.Status == AttendanceStatus.Present);
-        await audit.LogAsync("softskill.attendance.save", "SoftSkillUniversityGroup", c.Id, $"{Describe(session)}: {present}/{trainees.Count} present");
         await uow.SaveChangesAsync();
         return await DetailAsync(c, access);
     }
@@ -172,7 +167,6 @@ public sealed class SoftSkillUniversityGroupService(
         rec.MarkedAt = clock.UtcNow;
         var trainee = c.Trainees.First(t => t.Id == rec.TraineeId);
         var session = c.Sessions.First(s => s.Id == rec.SessionId);
-        await audit.LogAsync(r.Approve ? "softskill.leave.approve" : "softskill.leave.reject", "SoftSkillTrainee", trainee.Id, Describe(session));
         await notify.NotifyAsync(trainee.Application.StudentId, r.Approve ? "Leave approved" : "Leave not approved",
             $"Your leave for {session.Date:dd MMM yyyy} was {(r.Approve ? "approved" : "not approved")}.", Links.SoftSkillStudent);
         await uow.SaveChangesAsync();
@@ -191,7 +185,6 @@ public sealed class SoftSkillUniversityGroupService(
         if (date < c.Batch.StartDate) throw new BadRequestException("The assessment cannot be before the training starts.");
         var policy = (await setup.GetSnapshotAsync()).Policy;
         c.Assessments.Add(new SoftSkillAssessment { No = r.No, Date = date, MaxMarks = policy.AssessmentMaxMarks, PassMarks = policy.AssessmentPassMarks });
-        await audit.LogAsync("softskill.assessment.create", "SoftSkillUniversityGroup", c.Id, $"Assessment {r.No} on {date:yyyy-MM-dd}");
         await uow.SaveChangesAsync();
         return await DetailAsync(c, access);
     }
@@ -221,6 +214,10 @@ public sealed class SoftSkillUniversityGroupService(
                 res = new SoftSkillAssessmentResult { TraineeId = t.Id };
                 a.Results.Add(res);
             }
+            // An approval was given on the earlier result.
+            if ((res.Absent, res.Marks, res.Malpractice) != (m.Absent, m.Absent ? null : m.Marks, m.Malpractice)
+                && t.Stipends.FirstOrDefault(s => s.AssessmentNo == a.No) is { } stipend)
+                PayoutRules.ClearApproval(stipend);
             res.Absent = m.Absent;
             res.Marks = m.Absent ? null : m.Marks;
             res.Malpractice = m.Malpractice;
@@ -228,10 +225,9 @@ public sealed class SoftSkillUniversityGroupService(
             res.EnteredById = access.UserId;
             res.EnteredAt = clock.UtcNow;
         }
-        await audit.LogAsync("softskill.assessment.results", "SoftSkillUniversityGroup", c.Id, $"Assessment {a.No}: {r.Results.Count} results");
         if (r.Results.Count > 0)
-            await notify.NotifyHoldersAsync(Permissions.SoftSkill.StipendPay, "Soft Skill results entered",
-                $"{c.University.Name}: assessment {a.No} results are in; stipends can be checked.", Links.SoftSkillStipends(c.BatchId));
+            await notify.NotifyHoldersAsync(Permissions.SoftSkill.StipendApprove, c.Batch.InstitutionId, "Soft Skill results entered",
+                $"{c.University.Name}: assessment {a.No} results are in; stipends can be checked and approved.", Links.SoftSkillStipends(c.BatchId));
         await uow.SaveChangesAsync();
         return await DetailAsync(c, access);
     }
@@ -251,7 +247,6 @@ public sealed class SoftSkillUniversityGroupService(
         report.ReviewNote = string.IsNullOrEmpty(note) ? null : note;
         report.ReviewedById = access.UserId;
         report.ReviewedAt = clock.UtcNow;
-        await audit.LogAsync(r.Accept ? "softskill.report.accept" : "softskill.report.revise", "SoftSkillTrainee", t.Id, note);
         await notify.NotifyAsync(t.Application.StudentId, r.Accept ? "Learning report accepted" : "Learning report needs changes",
             r.Accept ? "Your coordinator accepted your report." : note!, Links.SoftSkillStudent);
         await uow.SaveChangesAsync();
@@ -274,8 +269,7 @@ public sealed class SoftSkillUniversityGroupService(
         c.FinalRecommendation = recommendation;
         c.FinalReportAt = clock.UtcNow;
         c.FinalReportById = access.UserId;
-        await audit.LogAsync("softskill.university_group.final_report", "SoftSkillUniversityGroup", c.Id, $"{c.University.Name}, {c.Batch.Code}");
-        await notify.NotifyHoldersAsync(Permissions.SoftSkill.CertificateIssue, "Soft Skill final report received",
+        await notify.NotifyHoldersAsync(Permissions.SoftSkill.CertificateIssue, c.Batch.InstitutionId, "Soft Skill final report received",
             $"{c.University.Name} sent its final evaluation report for {c.Batch.Name}.", Links.SoftSkillUniversityGroup(c.Id, "final"));
         await uow.SaveChangesAsync();
         return await DetailAsync(c, access);
@@ -287,11 +281,13 @@ public sealed class SoftSkillUniversityGroupService(
     {
         var userId = me.RequireUserId();
         var c = await uow.SoftSkillUniversityGroups.GetDetailAsync(id) ?? throw new NotFoundException("University group", id);
-        var manageAll = await permissions.HasAsync(Permissions.SoftSkill.UniversityGroupManageAll);
-        var viewAll = manageAll || await permissions.HasAsync(Permissions.SoftSkill.UniversityGroupViewAll);
+        // "All" means the groups of its own batches for an institution, every group for the Commission.
+        var inScope = await scope.CoversAsync(c.Batch.InstitutionId);
+        var manageAll = inScope && await permissions.HasAsync(Permissions.SoftSkill.UniversityGroupManageAll);
+        var viewAll = manageAll || inScope && await permissions.HasAsync(Permissions.SoftSkill.UniversityGroupViewAll);
         var coordinate = manageAll || (c.CoordinatorId == userId && await permissions.HasAsync(Permissions.SoftSkill.UniversityGroupCoordinate));
         var isTrainer = c.Sessions.Any(s => s.TrainerId == userId);
-        var manageMonitoring = await permissions.HasAsync(Permissions.SoftSkill.MonitoringManage);
+        var manageMonitoring = inScope && await permissions.HasAsync(Permissions.SoftSkill.MonitoringManage);
         // cl.14 (ঘ): a monitor sees, read-only, the university groups they are sent to.
         var monitor = await permissions.HasAsync(Permissions.SoftSkill.MonitorVisit)
             && await uow.SoftSkillVisits.AnyAsync(v => v.UniversityGroupId == id && v.MonitorId == userId && v.Status != VisitStatus.Cancelled);
@@ -313,9 +309,6 @@ public sealed class SoftSkillUniversityGroupService(
 
     private static IEnumerable<SoftSkillTrainee> ActiveTrainees(SoftSkillUniversityGroup c) =>
         c.Trainees.Where(t => t.Application.Status == ApplicationStatus.Active && t.CancelledAt is null);
-
-    private static string Describe(SoftSkillSession s) =>
-        $"{s.Topic?.Name ?? $"topic {s.TopicId}"}, {s.Date:yyyy-MM-dd} {SoftSkillMapper.Time(s.StartTime)}–{SoftSkillMapper.Time(s.EndTime)}";
 
     private async Task ApplySessionAsync(SoftSkillUniversityGroup c, SoftSkillSession session, SessionRequest r)
     {

@@ -8,7 +8,7 @@ public sealed class LoginRequest
 
 public sealed record MeDto(
     long Id, string FullName, string Email, string? Role, string? Designation, string? Department,
-    IReadOnlyList<string> Permissions, long? EmployeeId = null);
+    IReadOnlyList<string> Permissions, long? EmployeeId = null, string? Duty = null);
 
 /// <summary>Self sign-up of a student (role Student) or a university teacher (role Trainer). Details are added later in the profile.</summary>
 public sealed class RegisterRequest
@@ -37,12 +37,29 @@ public sealed record UserListItemDto(
     long Id, string FullName, string Email, string? Phone, string? Role, bool IsActive,
     string? Designation, long? DepartmentId, string? Department, string? University, DateTime CreatedAt,
     int Documents = 0, int DocumentsToReview = 0, bool? IdentityVerified = null, DateTime? WaitingSince = null,
-    long? InstitutionId = null, string? Institution = null);
+    long? InstitutionId = null, string? Institution = null, string? Duty = null, bool AwaitingApproval = false);
 
+/// <summary>PasswordLink: see <see cref="ApprovedAccountDto"/>. Set only in the answer that creates an account which needed no approval.</summary>
 public sealed record UserDetailDto(
     long Id, string FullName, string Email, string? Phone, string? Role, bool IsActive,
     string? Designation, long? DepartmentId, string? Department, StudentProfileDto? Student, DateTime CreatedAt,
-    long? InstitutionId = null, string? Institution = null);
+    long? InstitutionId = null, string? Institution = null, bool AwaitingApproval = false, string? PasswordLink = null);
+
+/// <summary>A new Admin or Institution account waiting for a second person. The one who asked cannot approve it.</summary>
+public sealed record AccountRequestDto(
+    long Id, string FullName, string Email, string? Phone, string? Role, string? Designation, string? Institution, string? Duty,
+    long? RequestedById, string? RequestedBy, DateTime RequestedAt);
+
+/// <summary>PasswordLink: only when the server sends no email. The approver gives it to the account's owner, to choose a password.</summary>
+public sealed record ApprovedAccountDto(string FullName, string Email, string? PasswordLink);
+
+/// <summary>PasswordLink: null when it was emailed. Otherwise the caller gives it to the account's owner, see <see cref="ApprovedAccountDto"/>.</summary>
+public sealed record PasswordLinkDto(string? PasswordLink);
+
+public sealed class RejectAccountRequest
+{
+    public string? Reason { get; set; }
+}
 
 public sealed record RoleDto(long Id, string Name, string? Description);
 
@@ -67,6 +84,8 @@ public sealed class CreateUserRequest
     public string? FullName { get; set; }
     public string? Email { get; set; }
     public string? Phone { get; set; }
+
+    /// <summary>The first password. Not for Admin and Institution accounts: their owners choose it after the approval.</summary>
     public string? Password { get; set; }
     public string? Role { get; set; }
     public string? Designation { get; set; }
@@ -74,6 +93,11 @@ public sealed class CreateUserRequest
 
     /// <summary>Institution accounts only: the institution the person works for.</summary>
     public long? InstitutionId { get; set; }
+
+    /// <summary>
+    /// Admin accounts only, what the person does: Head, Documents, Programmes, Internship, SoftSkill or Accounts.
+    /// </summary>
+    public string? Duty { get; set; }
     public StudentProfileRequest? Student { get; set; }
 }
 
@@ -93,6 +117,11 @@ public sealed class UpdateUserRequest
 public sealed class SetActiveRequest
 {
     public bool IsActive { get; set; }
+}
+
+public sealed class SetDutyRequest
+{
+    public string? Duty { get; set; }
 }
 
 public sealed class ResetPasswordRequest

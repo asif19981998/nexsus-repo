@@ -1,13 +1,16 @@
 namespace Nexus.Application.Dtos.Institutions;
 
-/// <summary>One row of the institutions list. Waiting: files its accounts still have to review.</summary>
+/// <summary>One row of the institutions list. Waiting: files its account still has to review. AccountToApprove: its new account waits for approval.</summary>
 public sealed record InstitutionListItemDto(
     long Id, string Name, string? NameBn, string? ShortName, bool IsPublic, bool IsActive,
-    int Accounts, int ActiveAccounts, string? PrimaryAccountEmail, int Waiting);
+    bool HasActiveAccount, string? AccountEmail, int Waiting, bool AccountToApprove);
 
+/// <summary>RequestedBy: who asked for an account that still waits for approval.</summary>
 public sealed record InstitutionAccountDto(
-    long Id, string FullName, string Email, string? Phone, string? Designation, bool IsActive, bool IsPrimary, DateTime CreatedAt);
+    long Id, string FullName, string Email, string? Phone, string? Designation, bool IsActive, DateTime CreatedAt,
+    bool AwaitingApproval, long? RequestedById, string? RequestedBy);
 
+/// <summary>Accounts: at most one is active or waiting for approval; the others are deactivated.</summary>
 public sealed record InstitutionDetailDto(
     long Id, string Name, string? NameBn, string? ShortName, bool IsPublic, bool IsActive,
     string? Address, string? ContactEmail, string? ContactPhone, string? Website,
@@ -28,19 +31,16 @@ public class InstitutionRequest
     public string? Website { get; set; }
 }
 
-/// <summary>An Institution account: a person at the institution who verifies its students' documents.</summary>
+/// <summary>The one account of an institution. It does everything there. It works once another person approves it.</summary>
 public sealed class InstitutionAccountRequest
 {
     public string? FullName { get; set; }
     public string? Email { get; set; }
     public string? Phone { get; set; }
     public string? Designation { get; set; }
-
-    /// <summary>The initial password; it is emailed with the sign-in details.</summary>
-    public string? Password { get; set; }
 }
 
-/// <summary>A new institution with its primary account, made together.</summary>
+/// <summary>A new institution with its account, made together.</summary>
 public sealed class CreateInstitutionRequest : InstitutionRequest
 {
     public InstitutionAccountRequest? Account { get; set; }

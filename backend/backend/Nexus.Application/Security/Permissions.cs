@@ -13,13 +13,19 @@ public static class Roles
     /// <summary>An academia or industry expert the Commission engages to monitor Soft Skill training (cl.14 ঘ). Made by an administrator.</summary>
     public const string Monitor = "Monitor";
 
-    /// <summary>A university or institution's staff: verifies the academic documents of its own students. Made by an administrator.</summary>
+    /// <summary>A university or institution, with one account: verifies its students' documents, adds students, and runs its own internship and Soft Skill batches. Made by an administrator.</summary>
     public const string Institution = "Institution";
 
     public static readonly string[] All = [Admin, Student, Mentor, Trainer, Monitor, Institution];
 
     /// <summary>Roles a person can choose on the public sign-up form.</summary>
     public static readonly string[] SelfSignUp = [Student, Trainer];
+
+    /// <summary>
+    /// Roles that approve and pay. A payment of the Commission takes two accounts, so nobody may get a second account alone: another person
+    /// approves the new one, only its owner knows the password, and its email stays the approved one.
+    /// </summary>
+    public static readonly string[] NeedApproval = [Admin, Institution];
 }
 
 /// <summary>
@@ -40,7 +46,6 @@ public static class Permissions
     public const string OverviewView = "internship.overview.view";
     public const string BatchView = "internship.batch.view";
     public const string BatchManage = "internship.batch.manage";
-    public const string BatchOverride = "internship.batch.override";
     public const string ApplicationView = "internship.application.view";
     public const string ApplicationScreen = "internship.application.screen";
     public const string ApplicationExam = "internship.application.exam";
@@ -58,16 +63,36 @@ public static class Permissions
     public const string BillView = "internship.bill.view";
     public const string BillPay = "internship.bill.pay";
 
+    /// <summary>The first of the two steps of a payment. Whoever approves one cannot pay it.</summary>
+    public const string BillApprove = "internship.bill.approve";
+
+    /// <summary>Holidays, weekly off days and office locations. They apply to every intern in the country, so only the Commission holds this.</summary>
+    public const string SettingsManage = "internship.settings.manage";
+
     // ---- user management ----
     public const string UsersView = "users.view";
     public const string UsersManage = "users.manage";
+
+    /// <summary>
+    /// Verify or reject people's documents for the Commission: the ones no institution verifies, and any other it takes over.
+    /// </summary>
+    public const string DocumentsReview = "documents.review";
 
     // ---- institutions ----
     /// <summary>Register institutions (universities) and their accounts.</summary>
     public const string InstitutionsManage = "institutions.manage";
 
-    /// <summary>Verify or reject the academic documents of the caller's own institution's students.</summary>
+    /// <summary>Verify or reject the documents of the caller's own institution's students.</summary>
     public const string InstitutionDocumentsReview = "institution.documents.review";
+
+    /// <summary>Add students of the caller's own institution, with their education and documents.</summary>
+    public const string InstitutionStudentsManage = "institution.students.manage";
+
+    /// <summary>Do for a student of the caller's own institution what the student can do in the programmes: apply, withdraw, ask for leave, submit reports.</summary>
+    public const string InstitutionStudentsAct = "institution.students.act";
+
+    /// <summary>Assign the caller's own institution's students to the batches it opened.</summary>
+    public const string InstitutionBatchesManage = "institution.batches.manage";
 
     /// <summary>UGC Soft Skill Training. Codes start with "softskill.".</summary>
     public static class SoftSkill
@@ -90,7 +115,6 @@ public static class Permissions
         public const string OverviewView = "softskill.overview.view";
         public const string BatchView = "softskill.batch.view";
         public const string BatchManage = "softskill.batch.manage";
-        public const string BatchOverride = "softskill.batch.override";
         public const string ApplicationView = "softskill.application.view";
         public const string ApplicationScreen = "softskill.application.screen";
         public const string ApplicationSelect = "softskill.application.select";
@@ -101,17 +125,34 @@ public static class Permissions
         public const string CertificateIssue = "softskill.certificate.issue";
         public const string StipendView = "softskill.stipend.view";
         public const string StipendPay = "softskill.stipend.pay";
+        public const string StipendApprove = "softskill.stipend.approve";
 
         // monitoring (cl.14 ঘ) and honorarium (cl.17)
         public const string MonitoringManage = "softskill.monitoring.manage";
         public const string MonitorVisit = "softskill.monitor.visit";
         public const string HonorariumView = "softskill.honorarium.view";
         public const string HonorariumPay = "softskill.honorarium.pay";
+        public const string HonorariumApprove = "softskill.honorarium.approve";
         public const string HonorariumRates = "softskill.honorarium.rates";
 
         public static readonly string[] StudentCodes = [ProgrammeView, Apply, SelfView, SelfLeave, SelfReport];
         public static readonly string[] TrainerCodes = [TrainerApply, UniversityGroupViewAssigned, SessionAttendance, AssessmentEnter, UniversityGroupCoordinate];
         public static readonly string[] MonitorCodes = [MonitorVisit];
+    }
+
+    /// <summary>National and Diaspora Exchange Program. Codes start with "exchange.".</summary>
+    public static class Exchange
+    {
+        public const string ProposalView = "exchange.proposal.view";
+
+        /// <summary>The institution's side: send courses, and change them until they are accepted.</summary>
+        public const string ProposalManage = "exchange.proposal.manage";
+
+        /// <summary>The Commission's side: accept or reject, and pay what is accepted. One person may do both.</summary>
+        public const string ProposalDecide = "exchange.proposal.decide";
+
+        /// <summary>Set the bank account the Commission pays the caller's institution into.</summary>
+        public const string BankAccountManage = "exchange.bank_account.manage";
     }
 
     public sealed record Definition(string Code, string Name, string Module);
@@ -128,7 +169,6 @@ public static class Permissions
         new(OverviewView, "View the programme overview", "Internship - Administration"),
         new(BatchView, "View batches", "Internship - Administration"),
         new(BatchManage, "Create batches and change their status", "Internship - Administration"),
-        new(BatchOverride, "Exceed the seat or batches-per-year limit (cl.6)", "Internship - Administration"),
         new(ApplicationView, "View applications", "Internship - Administration"),
         new(ApplicationScreen, "Shortlist, waitlist and reject applications", "Internship - Administration"),
         new(ApplicationExam, "Record selection test results", "Internship - Administration"),
@@ -144,7 +184,9 @@ public static class Permissions
         new(CertificateIssue, "Issue the certificate or outcome", "Internship - Administration"),
         new(InternTerminate, "Terminate an internship", "Internship - Administration"),
         new(BillView, "View allowance bills", "Internship - Administration"),
-        new(BillPay, "Pay allowance bills and issue payment slips", "Internship - Administration"),
+        new(BillApprove, "Approve allowance bills for payment", "Internship - Administration"),
+        new(BillPay, "Pay approved allowance bills and issue payment slips", "Internship - Administration"),
+        new(SettingsManage, "Set holidays, weekly off days and office locations", "Internship - Administration"),
 
         new(SoftSkill.ProgrammeView, "View the programme, eligibility and open batches", "Soft Skill - Student"),
         new(SoftSkill.Apply, "Apply to a batch and withdraw", "Soft Skill - Student"),
@@ -161,7 +203,6 @@ public static class Permissions
         new(SoftSkill.OverviewView, "View the programme overview", "Soft Skill - Administration"),
         new(SoftSkill.BatchView, "View batches and university groups", "Soft Skill - Administration"),
         new(SoftSkill.BatchManage, "Create batches, add universities and change status", "Soft Skill - Administration"),
-        new(SoftSkill.BatchOverride, "Exceed the seat or batches-per-year limit (cl.6 গ)", "Soft Skill - Administration"),
         new(SoftSkill.ApplicationView, "View applications", "Soft Skill - Administration"),
         new(SoftSkill.ApplicationScreen, "Shortlist, waitlist and reject applications", "Soft Skill - Administration"),
         new(SoftSkill.ApplicationSelect, "Select trainees", "Soft Skill - Administration"),
@@ -171,22 +212,60 @@ public static class Permissions
         new(SoftSkill.TraineeCancel, "Cancel a trainee's participation (cl.11 ঞ)", "Soft Skill - Administration"),
         new(SoftSkill.CertificateIssue, "Issue certificates and outcomes (cl.15)", "Soft Skill - Administration"),
         new(SoftSkill.StipendView, "View stipends", "Soft Skill - Administration"),
-        new(SoftSkill.StipendPay, "Pay or withhold stipends and issue slips (cl.10)", "Soft Skill - Administration"),
+        new(SoftSkill.StipendApprove, "Approve or withhold stipends (cl.10)", "Soft Skill - Administration"),
+        new(SoftSkill.StipendPay, "Pay approved stipends, withhold them and issue slips (cl.10)", "Soft Skill - Administration"),
         new(SoftSkill.MonitoringManage, "Plan monitoring visits and see every university group's health (cl.14 ঘ)", "Soft Skill - Administration"),
         new(SoftSkill.HonorariumView, "View honoraria (cl.17)", "Soft Skill - Administration"),
-        new(SoftSkill.HonorariumPay, "Pay honoraria and issue slips (cl.17)", "Soft Skill - Administration"),
+        new(SoftSkill.HonorariumApprove, "Approve honoraria for payment (cl.17)", "Soft Skill - Administration"),
+        new(SoftSkill.HonorariumPay, "Pay approved honoraria and issue slips (cl.17)", "Soft Skill - Administration"),
         new(SoftSkill.HonorariumRates, "Set honorarium rates (cl.17)", "Soft Skill - Administration"),
         new(SoftSkill.MonitorVisit, "Visit assigned university groups and file monitoring reports", "Soft Skill - Monitor"),
 
+        new(Exchange.ProposalView, "View exchange courses", "Exchange Program"),
+        new(Exchange.ProposalManage, "Send courses by outside lecturers to the Commission", "Exchange Program - Institution"),
+        new(Exchange.ProposalDecide, "Accept or reject exchange courses and pay the accepted ones", "Exchange Program - Administration"),
+        new(Exchange.BankAccountManage, "Set my institution's bank account", "Exchange Program - Institution"),
+
         new(UsersView, "View users", "Administration"),
         new(UsersManage, "Create and edit users", "Administration"),
+        new(DocumentsReview, "Verify people's documents", "Administration"),
         new(InstitutionsManage, "Register institutions and their accounts", "Administration"),
 
-        new(InstitutionDocumentsReview, "Verify the academic documents of my institution's students", "Institution"),
+        new(InstitutionDocumentsReview, "Verify the documents of my institution's students", "Institution"),
+        new(InstitutionStudentsManage, "Add my institution's students with their education and documents", "Institution"),
+        new(InstitutionStudentsAct, "Apply, request leave and submit reports for my institution's students", "Institution"),
+        new(InstitutionBatchesManage, "Assign my institution's students to its own batches", "Institution"),
     ];
 
     private static readonly string[] InternshipStudentCodes = [ProgrammeView, ApplicationApply, SelfView, SelfAttendance, SelfBill, SelfReport];
     private static readonly string[] MentorCodes = [InternViewAssigned, AttendanceManage, ReportReview, EvaluationSubmit];
+
+    /// <summary>Running the UGC Internship, without the settings that hold for the whole country (<see cref="SettingsManage"/>).</summary>
+    internal static readonly string[] InternshipOfficeCodes =
+    [
+        OverviewView, BatchView, BatchManage, ApplicationView, ApplicationScreen, ApplicationExam, ApplicationSelect,
+        InternPlace, InternViewAll, InternTransfer, AttendanceManage, ReportReview, EvaluationSubmit, InternComplete,
+        CertificateIssue, InternTerminate, BillView, BillApprove, BillPay,
+    ];
+
+    /// <summary>Running the Soft Skill Training, without the rates that hold for the whole country (<see cref="SoftSkill.HonorariumRates"/>).</summary>
+    internal static readonly string[] SoftSkillOfficeCodes =
+    [
+        SoftSkill.OverviewView, SoftSkill.BatchView, SoftSkill.BatchManage, SoftSkill.ApplicationView, SoftSkill.ApplicationScreen,
+        SoftSkill.ApplicationSelect, SoftSkill.TrainerReview, SoftSkill.UniversityGroupViewAll, SoftSkill.UniversityGroupManageAll,
+        SoftSkill.TraineeCancel, SoftSkill.CertificateIssue, SoftSkill.StipendView, SoftSkill.StipendApprove, SoftSkill.StipendPay,
+        SoftSkill.MonitoringManage, SoftSkill.HonorariumView, SoftSkill.HonorariumApprove, SoftSkill.HonorariumPay,
+    ];
+
+    /// <summary>
+    /// What an institution does for its own batches, exactly as the Commission does for the national ones. The services limit
+    /// each call to the caller's institution (<see cref="IInstitutionScope"/>).
+    /// </summary>
+    internal static readonly string[] InstitutionProgrammeCodes = [.. InternshipOfficeCodes, .. SoftSkillOfficeCodes];
+
+    /// <summary>Approving and paying: kept from the officers who run the programmes.</summary>
+    internal static readonly string[] PaymentCodes =
+        [BillApprove, BillPay, SoftSkill.StipendApprove, SoftSkill.StipendPay, SoftSkill.HonorariumApprove, SoftSkill.HonorariumPay];
 
     /// <summary>
     /// Default grants. A role with no permissions yet gets all of its list; a role that already has some gets only the
@@ -196,12 +275,12 @@ public static class Permissions
     {
         [Roles.Admin] = All.Select(p => p.Code)
             .Except(InternshipStudentCodes).Except(SoftSkill.StudentCodes).Except(SoftSkill.TrainerCodes).Except(SoftSkill.MonitorCodes)
-            .Where(c => c != InternViewAssigned && c != InstitutionDocumentsReview)
+            .Where(c => c != InternViewAssigned && c != InstitutionDocumentsReview && c != InstitutionStudentsManage && c != InstitutionStudentsAct && c != InstitutionBatchesManage && c != Exchange.ProposalManage && c != Exchange.BankAccountManage)
             .ToArray(),
         [Roles.Student] = [.. InternshipStudentCodes, .. SoftSkill.StudentCodes],
         [Roles.Mentor] = MentorCodes,
         [Roles.Trainer] = SoftSkill.TrainerCodes,
         [Roles.Monitor] = SoftSkill.MonitorCodes,
-        [Roles.Institution] = [InstitutionDocumentsReview],
+        [Roles.Institution] = [InstitutionDocumentsReview, InstitutionStudentsManage, InstitutionStudentsAct, InstitutionBatchesManage, Exchange.ProposalView, Exchange.ProposalManage, Exchange.BankAccountManage, .. InstitutionProgrammeCodes],
     };
 }

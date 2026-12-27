@@ -29,14 +29,19 @@ public interface ISoftSkillMonitoringService
 
 public sealed class SoftSkillMonitoringService(
     IUnitOfWork uow, ISoftSkillSetupService setup, IPermissionService permissions, ICurrentUserService me, IClock clock,
-    IAuditService audit, INotificationService notify) : ISoftSkillMonitoringService
+    INotificationService notify, IInstitutionScope scope) : ISoftSkillMonitoringService
 {
     private const int MinFindingsLength = 30;
 
     public async Task<List<MonitorOptionDto>> ListMonitorsAsync()
     {
-        // Experts and Commission officers can both go on a visit.
-        var rows = (await uow.Users.ListAsync(Roles.Monitor, null)).Concat(await uow.Users.ListAsync(Roles.Admin, null));
+        // Experts can go on a visit, and so can the Commission's officers who may file its report; an institution can ask only the experts.
+        var rows = await uow.Users.ListAsync(Roles.Monitor, null);
+        if (await scope.GetAsync() is null)
+        {
+            var officers = await uow.Users.ListIdsWithPermissionAsync(Permissions.SoftSkill.MonitoringManage, null);
+            rows.AddRange((await uow.Users.ListAsync(Roles.Admin, null)).Where(r => officers.Contains(r.User.Id)));
+        }
         return rows.Where(r => r.User.IsActive)
             .Select(r => new MonitorOptionDto(r.User.Id, r.User.FullName, r.User.Designation, r.Role ?? ""))
             .OrderBy(m => m.Role == Roles.Monitor ? 0 : 1).ThenBy(m => m.Name)
@@ -44,7 +49,7 @@ public sealed class SoftSkillMonitoringService(
     }
 
     public async Task<List<VisitDto>> ListAsync(long? batchId, long? universityGroupId, string? status) =>
-        (await uow.SoftSkillVisits.ListAsync(batchId, universityGroupId, null, ParseStatus(status))).Select(SoftSkillMapper.Visit).ToList();
+        (await uow.SoftSkillVisits.ListAsync(batchId, universityGroupId, null, ParseStatus(status), await scope.IdAsync())).Select(SoftSkillMapper.Visit).ToList();
 
     public async Task<List<VisitDto>> ListMineAsync() =>
         (await uow.SoftSkillVisits.ListAsync(null, null, me.RequireUserId(), null)).Select(SoftSkillMapper.Visit).ToList();
@@ -53,11 +58,12 @@ public sealed class SoftSkillMonitoringService(
 
     public async Task<VisitDto> PlanAsync(PlanVisitRequest r)
     {
-        var universityGroup = await uow.SoftSkillUniversityGroups.GetDetailAsync(r.UniversityGroupId ?? 0) ?? throw new BadRequestException("Choose a university group.");
+        var universityGroup = await uow.SoftSkillUniversityGroups.GetDetailAsync(r.UniversityGroupId ?? 0);
+        if (universityGroup is null || !await scope.CoversAsync(universityGroup.Batch.InstitutionId)) throw new BadRequestException("Choose a university group.");
         if (universityGroup.Batch.Status is not (BatchStatus.Selection or BatchStatus.Running))
             throw new BadRequestException("Visits are planned while a batch is in selection or running.");
         var monitors = await ListMonitorsAsync();
-        var monitor = monitors.FirstOrDefault(m => m.Id == r.MonitorId) ?? throw new BadRequestException("Choose an expert or a Commission officer.");
+        var monitor = monitors.FirstOrDefault(m => m.Id == r.MonitorId) ?? throw new BadRequestException("Choose the monitor from the list.");
 
         SoftSkillSession? session = null;
         if (r.SessionId is { } sid)
@@ -74,7 +80,6 @@ public sealed class SoftSkillMonitoringService(
         var visit = new SoftSkillMonitoringVisit { UniversityGroupId = universityGroup.Id, MonitorId = monitor.Id, SessionId = session?.Id, PlannedOn = plannedOn, Purpose = purpose };
         await uow.SoftSkillVisits.AddAsync(visit);
         await uow.SaveChangesAsync();
-        await audit.LogAsync("softskill.visit.plan", "SoftSkillUniversityGroup", universityGroup.Id, $"{monitor.Name} on {plannedOn:yyyy-MM-dd}");
         await notify.NotifyAsync(monitor.Id, "Soft Skill monitoring visit",
             $"Visit {universityGroup.University.Name} ({universityGroup.Batch.Name}) on {plannedOn:dd MMM yyyy}.", Links.SoftSkillMonitoring);
         if (universityGroup.CoordinatorId is { } coordinator)
@@ -86,10 +91,10 @@ public sealed class SoftSkillMonitoringService(
 
     public async Task<VisitDto> CancelAsync(long id)
     {
-        var v = await uow.SoftSkillVisits.GetDetailAsync(id) ?? throw new NotFoundException("Visit", id);
+        var v = await uow.SoftSkillVisits.GetDetailAsync(id);
+        if (v is null || !await scope.CoversAsync(v.UniversityGroup.Batch.InstitutionId)) throw new NotFoundException("Visit", id);
         if (v.Status != VisitStatus.Planned) throw new BadRequestException("Only a planned visit can be cancelled.");
         v.Status = VisitStatus.Cancelled;
-        await audit.LogAsync("softskill.visit.cancel", "SoftSkillUniversityGroup", v.UniversityGroupId, $"Visit {v.Id}");
         await notify.NotifyAsync(v.MonitorId, "Monitoring visit cancelled", $"The visit to {v.UniversityGroup.University.Name} on {v.PlannedOn:dd MMM yyyy} is cancelled.", Links.SoftSkillMonitoring);
         await uow.SaveChangesAsync();
         return SoftSkillMapper.Visit(v);
@@ -118,8 +123,7 @@ public sealed class SoftSkillMonitoringService(
         v.SubmittedAt = clock.UtcNow;
         v.Status = VisitStatus.Submitted;
 
-        await audit.LogAsync("softskill.visit.report", "SoftSkillUniversityGroup", v.UniversityGroupId, $"Visit {v.Id}: average {v.AverageRating}");
-        await notify.NotifyHoldersAsync(Permissions.SoftSkill.MonitoringManage, "Monitoring report filed",
+        await notify.NotifyHoldersAsync(Permissions.SoftSkill.MonitoringManage, v.UniversityGroup.Batch.InstitutionId, "Monitoring report filed",
             $"{v.Monitor.FullName} reported on {v.UniversityGroup.University.Name}: average {v.AverageRating}/5.", Links.SoftSkillUniversityGroup(v.UniversityGroupId, "monitoring"));
         if (v.UniversityGroup.CoordinatorId is { } coordinator)
             await notify.NotifyAsync(coordinator, "Monitoring report on your university group", "Read the findings and recommendations in the university group's Monitoring tab.", Links.SoftSkillUniversityGroup(v.UniversityGroupId, "monitoring"));
@@ -132,8 +136,9 @@ public sealed class SoftSkillMonitoringService(
         var snap = await setup.GetSnapshotAsync();
         var policy = snap.Policy;
         var today = clock.Today;
-        var visits = await uow.SoftSkillVisits.ListAsync(batchId, null, null, VisitStatus.Submitted);
-        var universityGroups = (await uow.SoftSkillUniversityGroups.ListAsync(batchId, null))
+        var institutionId = await scope.IdAsync();
+        var visits = await uow.SoftSkillVisits.ListAsync(batchId, null, null, VisitStatus.Submitted, institutionId);
+        var universityGroups = (await uow.SoftSkillUniversityGroups.ListAsync(batchId, null, institutionId))
             .Where(c => c.Batch.Status is BatchStatus.Selection or BatchStatus.Running or BatchStatus.Completed)
             .ToList();
 
@@ -205,7 +210,8 @@ public sealed class SoftSkillMonitoringService(
     private async Task<SoftSkillMonitoringVisit> LoadForCallerAsync(long id)
     {
         var v = await uow.SoftSkillVisits.GetDetailAsync(id) ?? throw new NotFoundException("Visit", id);
-        if (v.MonitorId != me.RequireUserId() && !await permissions.HasAsync(Permissions.SoftSkill.MonitoringManage))
+        if (v.MonitorId != me.RequireUserId()
+            && !(await permissions.HasAsync(Permissions.SoftSkill.MonitoringManage) && await scope.CoversAsync(v.UniversityGroup.Batch.InstitutionId)))
             throw new NotFoundException("Visit", id);
         return v;
     }

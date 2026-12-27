@@ -211,6 +211,7 @@ public sealed partial class DatabaseSeeder
             Code = $"UGC-SSK-{start.Year}-B1", Name = $"Soft Skill Training {start.Year} — Batch 1", Year = start.Year,
             Status = BatchStatus.ApplicationsOpen, ApplyFrom = today.AddDays(-5), ApplyTo = today.AddDays(20),
             StartDate = start, EndDate = InternshipRules.EndDateFor(start, policy.DurationMonths),
+            MonthlyStipend = 5000,
         };
         batch.UniversityGroups.Add(new SoftSkillUniversityGroup { University = du, Capacity = policy.SeatsPerUniversity, Coordinator = trainer, Venue = "TSC Seminar Room" });
         batch.UniversityGroups.Add(new SoftSkillUniversityGroup { University = ru, Capacity = policy.SeatsPerUniversity });

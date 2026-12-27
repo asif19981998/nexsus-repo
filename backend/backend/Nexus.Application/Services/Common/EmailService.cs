@@ -22,6 +22,8 @@ public sealed class EmailOptions
 
     public SmtpSettings Smtp { get; set; } = new();
 
+    public bool CanSend => Enabled && !string.IsNullOrWhiteSpace(Smtp.Host);
+
     public sealed class SmtpSettings
     {
         public string Host { get; set; } = "";
@@ -34,6 +36,9 @@ public sealed class EmailOptions
 
 public interface IEmailService
 {
+    /// <summary>False when the server sends no email; what is queued then waits.</summary>
+    bool CanSend { get; }
+
     /// <summary>Queues an email to a user. Saved with the caller's next SaveChanges. Skipped when the user is inactive or has no email.</summary>
     Task QueueToUserAsync(long userId, string subject, string? message, string? link, string? linkText = null);
 
@@ -47,8 +52,10 @@ public interface IEmailService
     string Render(string? toName, string heading, string? message, string? link, string? linkText, string? extraHtml = null);
 }
 
-public sealed class EmailService(IUnitOfWork uow, IClock clock, IOptions<EmailOptions> options) : IEmailService
+public sealed class EmailService(IUnitOfWork uow, IClock clock, IOptionsMonitor<EmailOptions> options) : IEmailService
 {
+    public bool CanSend => options.CurrentValue.CanSend;
+
     public async Task QueueToUserAsync(long userId, string subject, string? message, string? link, string? linkText = null)
     {
         if (await uow.Users.GetContactAsync(userId) is not { } to) return;
@@ -72,7 +79,7 @@ public sealed class EmailService(IUnitOfWork uow, IClock clock, IOptions<EmailOp
         });
     }
 
-    public string AppUrl(string path) => options.Value.AppBaseUrl.TrimEnd('/') + "/" + path.TrimStart('/');
+    public string AppUrl(string path) => options.CurrentValue.AppBaseUrl.TrimEnd('/') + "/" + path.TrimStart('/');
 
     public string Render(string? toName, string heading, string? message, string? link, string? linkText, string? extraHtml = null)
     {

@@ -8,6 +8,7 @@ import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { API_URL, api, qs } from "@/lib/api";
 import { DAY_TONE, P } from "@/lib/internshipPermissions";
 import { formatDate } from "@/lib/formatters";
+import { AttendanceSheet } from "./AttendanceSheet";
 
 const TONE = { ...DAY_TONE, off: "slate" };
 
@@ -58,11 +59,11 @@ export function Photo({ path, label }) {
   );
 }
 
-/** What the caller may change in the register. Times are admin-only on the API; absences and leave need attendance.manage. */
+/** What the caller may change in the register. Times are for administrators and institutions on the API; absences and leave need attendance.manage. */
 export function useAttendanceRights() {
   const { can, user } = useSession();
   const manage = can(P.attendanceManage);
-  return { editTimes: manage && user?.role === "Admin", markAbsent: manage };
+  return { editTimes: manage && ["Admin", "Institution"].includes(user?.role), markAbsent: manage };
 }
 
 export function DailyTab() {
@@ -72,6 +73,7 @@ export function DailyTab() {
   const [departmentId, setDepartmentId] = useState("all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(null); // { row, mode: "times" | "absent" }
+  const [giving, setGiving] = useState(false);
   const day = useApiQuery(`/attendance/admin/day${qs({ date, departmentId })}`);
 
   const rows = useMemo(() => {
@@ -109,6 +111,11 @@ export function DailyTab() {
           {d.leaveRequested ? <Badge tone="amber">Leave requests {d.leaveRequested}</Badge> : null}
           {working ? <Badge tone="slate">Not signed in {d.notSignedIn}</Badge> : null}
           <span className="text-secondary">of {d.total} active interns</span>
+          {rights.editTimes && working && d.rows.length && d.date <= todayIso() ? (
+            <Button className="ml-auto" onClick={() => setGiving(true)}>
+              Give attendance
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -182,6 +189,7 @@ export function DailyTab() {
         ]}
       />
 
+      {giving && d ? <AttendanceSheet day={d} today={todayIso()} onClose={() => setGiving(false)} onSaved={day.reload} /> : null}
       {editing?.mode === "times" ? <TimesModal row={editing.row} date={d.date} onClose={() => setEditing(null)} onDone={day.reload} /> : null}
       {editing?.mode === "absent" ? <AbsentModal row={editing.row} date={d.date} onClose={() => setEditing(null)} onDone={day.reload} /> : null}
     </div>
@@ -226,7 +234,7 @@ export function TimesModal({ row, date, onClose, onDone }) {
           <Input label="Check in" type="time" value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} />
           <Input label="Check out" type="time" value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} hint="Leave empty if not signed out" />
         </div>
-        <Input label="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} hint="Recorded in the audit log" />
+        <Input label="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} hint="Saved in the day's note" />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Cancel

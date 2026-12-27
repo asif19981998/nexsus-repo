@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { renderClauses } from "./clauseText";
+import { PickerPopover } from "./PickerPopover";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTHS = [
@@ -153,11 +154,13 @@ export function DateInput({
     return Array.from({ length: 21 }, (_, i) => currentYear - 10 + i);
   });
   const ref = useRef(null);
+  const buttonRef = useRef(null);
+  const popoverRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
     const onClick = (e) => {
-      if (!ref.current?.contains(e.target)) setOpen(false);
+      if (!ref.current?.contains(e.target) && !popoverRef.current?.contains(e.target)) setOpen(false);
     };
     const onKey = (e) => {
       if (e.key === "Escape") setOpen(false);
@@ -201,6 +204,7 @@ export function DateInput({
         </label>
       ) : null}
       <button
+        ref={buttonRef}
         id={inputId}
         type="button"
         disabled={disabled}
@@ -224,11 +228,7 @@ export function DateInput({
       </button>
 
       {open ? (
-        <div
-          role="dialog"
-          aria-label={label || "Choose date"}
-          className="motion-pop absolute z-50 mt-2 w-[288px] rounded-xl border border-[#d5e3df] bg-cream p-3 shadow-xl dark:border-nexus-700 dark:bg-nexus-900"
-        >
+        <PickerPopover anchorRef={buttonRef} popoverRef={popoverRef} label={label || "Choose date"} className="w-[288px]">
           <div className="mb-3 flex items-center justify-between gap-2">
             <button
               type="button"
@@ -331,7 +331,7 @@ export function DateInput({
               Today
             </button>
           </div>
-        </div>
+        </PickerPopover>
       ) : null}
 
       {hint && !error ? <p className="text-xs text-secondary">{renderClauses(hint)}</p> : null}

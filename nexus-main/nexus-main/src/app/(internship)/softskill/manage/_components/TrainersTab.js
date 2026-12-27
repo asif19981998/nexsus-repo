@@ -4,9 +4,10 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Badge, Button, DataTable, Drawer, ErrorState, Input, Select, Textarea } from "@/components/ui";
 import { ClauseInfo } from "@/components/ui/ClauseInfo";
-import { useAction, useApiQuery } from "@/hooks/useApi";
+import { useAction, useApiQuery, useSession } from "@/hooks/useApi";
 import { useOpenDocument } from "@/hooks/useOpenDocument";
 import { api, qs } from "@/lib/api";
+import { isInstitution } from "@/lib/internshipPermissions";
 import { TRAINER_TONE } from "@/lib/softskillPermissions";
 import { formatDate } from "@/lib/formatters";
 import { ErrorText, Fact, today } from "../../_components/ui";
@@ -15,6 +16,7 @@ const STATUSES = ["Submitted", "Approved", "Rejected", "Suspended"];
 
 /** cl.12: approve university teachers as trainers and record their Training of Trainers. */
 export function TrainersTab({ setup }) {
+  const { user } = useSession();
   const [status, setStatus] = useState("Submitted");
   const [universityId, setUniversityId] = useState("all");
   const list = useApiQuery(`/softskill/trainers${qs({ status, universityId })}`);
@@ -28,12 +30,14 @@ export function TrainersTab({ setup }) {
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: "all", label: "All" }, ...STATUSES.map((s) => ({ value: s, label: s }))]} />
-        <Select
-          label="University"
-          value={universityId}
-          onChange={(e) => setUniversityId(e.target.value)}
-          options={[{ value: "all", label: "All universities" }, ...setup.universities.map((u) => ({ value: String(u.id), label: u.name }))]}
-        />
+        {isInstitution(user) ? null : (
+          <Select
+            label="University"
+            value={universityId}
+            onChange={(e) => setUniversityId(e.target.value)}
+            options={[{ value: "all", label: "All universities" }, ...setup.universities.map((u) => ({ value: String(u.id), label: u.name }))]}
+          />
+        )}
       </div>
       <DataTable
         emptyMessage={list.data ? "No trainers here." : "Loading…"}
@@ -52,7 +56,7 @@ export function TrainersTab({ setup }) {
           { key: "uni", label: "University", render: (t) => t.university.name },
           { key: "applied", label: "Applied", render: (t) => formatDate(t.appliedAt) },
           { key: "status", label: "Status", render: (t) => <Badge tone={TRAINER_TONE[t.status]}>{t.status}</Badge> },
-          { key: "tot", label: <>ToT <ClauseInfo scheme="softskill" clause="cl.12 খ" note="Training of Trainers, recorded by the Commission." /></>, render: (t) => (t.totCompleted ? <Badge tone="green">{formatDate(t.totCompletedOn)}</Badge> : <Badge tone="amber">Pending</Badge>) },
+          { key: "tot", label: <>ToT <ClauseInfo scheme="softskill" clause="cl.12 খ" note="Training of Trainers (UGC)." /></>, render: (t) => (t.totCompleted ? <Badge tone="green">{formatDate(t.totCompletedOn)}</Badge> : <Badge tone="amber">Pending</Badge>) },
         ]}
       />
       {open ? <TrainerDrawer id={open} onClose={() => setOpen(null)} onChanged={list.reload} /> : null}

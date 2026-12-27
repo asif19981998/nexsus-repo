@@ -105,6 +105,11 @@ public class SoftSkillStipend : IPaymentRecord
     public SoftSkillTrainee Trainee { get; set; } = default!;
     public int AssessmentNo { get; set; }
 
+    public DateTime? ApprovedAt { get; set; }
+    public long? ApprovedById { get; set; }
+    public string? ApprovedByName { get; set; }
+    public int? ApprovedAmount { get; set; }
+
     public DateTime? PaidAt { get; set; }
     public long? PaidById { get; set; }
     public string? PaidByName { get; set; }

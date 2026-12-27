@@ -42,6 +42,17 @@ public interface IPaymentRecord
     public const int MaxPaidToLength = 300;
     public const int MaxTransactionRefLength = 50;
 
+    /// <summary>
+    /// A payment takes two accounts: one approves the amount, another pays it. Null while it waits for approval, and on
+    /// rows paid before approval existed.
+    /// </summary>
+    DateTime? ApprovedAt { get; set; }
+    long? ApprovedById { get; set; }
+    string? ApprovedByName { get; set; }
+
+    /// <summary>The approval holds for this amount only; when the amount due changes, it is approved again.</summary>
+    int? ApprovedAmount { get; set; }
+
     /// <summary>"bKash", "Nagad", "Rocket" or "Bank".</summary>
     string? PaidVia { get; set; }
 

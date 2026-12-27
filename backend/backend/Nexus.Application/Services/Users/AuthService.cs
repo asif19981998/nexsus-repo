@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Mail;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
@@ -31,13 +32,19 @@ public interface IAuthService
     /// <summary>Emails a password-reset link when an active account has this email. Says nothing about whether one does.</summary>
     Task ForgotPasswordAsync(ForgotPasswordRequest request);
 
+    /// <summary>
+    /// The same email, sent by an administrator to an account's owner. Returns the link only when the server sends no email
+    /// and the account never had a password, because somebody must then hand the first one over.
+    /// </summary>
+    Task<string?> SendPasswordLinkAsync(long userId);
+
     /// <summary>Sets a new password from the emailed link.</summary>
     Task CompletePasswordResetAsync(CompletePasswordResetRequest request);
 }
 
 public sealed partial class AuthService(
     UserManager<User> users, IUnitOfWork uow, ITokenService tokens, IPermissionService permissions, ICurrentUserService me,
-    IClock clock, IAuditService audit, IEmailService emails) : IAuthService
+    IClock clock, IEmailService emails, PasswordLinks links, IAccountRequestService requests) : IAuthService
 {
     private const string Invalid = "Invalid email or password.";
     private const int MaxNameLength = 150;
@@ -89,7 +96,6 @@ public sealed partial class AuthService(
         // Empty until the person adds details; each programme's eligibility check reports what is missing.
         if (role == Roles.Trainer) await uow.TrainerProfiles.AddAsync(new TrainerProfile { UserId = user.Id });
         else await uow.StudentProfiles.AddAsync(new StudentProfile { UserId = user.Id });
-        await audit.LogAsync("user.register", "User", user.Id, $"{email} signed up as {role}");
         await uow.SaveChangesAsync();
 
         var token = tokens.Create(user, role);
@@ -97,7 +103,7 @@ public sealed partial class AuthService(
     }
 
     /// <summary>"01712345678" from "01712-345678", "+8801712345678" or "8801712345678"; null if it is not a BD mobile number.</summary>
-    private static string? NormalizePhone(string? value)
+    internal static string? NormalizePhone(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         var digits = new string(value.Where(char.IsDigit).ToArray());
@@ -115,14 +121,37 @@ public sealed partial class AuthService(
         var user = await users.FindByEmailAsync(email);
         // Same answer whether or not the account exists, so the form cannot be used to find out who is registered.
         if (user is null || !user.IsActive || string.IsNullOrEmpty(user.Email)) return;
+        await QueuePasswordLinkAsync(user);
+    }
 
-        var token = await users.GeneratePasswordResetTokenAsync(user);
-        var link = emails.AppUrl($"/reset-password?email={Uri.EscapeDataString(user.Email)}&token={Uri.EscapeDataString(token)}");
+    public async Task<string?> SendPasswordLinkAsync(long userId)
+    {
+        var user = await users.FindByIdAsync(userId.ToString(CultureInfo.InvariantCulture)) ?? throw new NotFoundException("User", userId);
+        if (user.AwaitingApproval) throw new ConflictException("This account is waiting for approval. Its owner gets a link once it is approved.");
+        if (!user.IsActive) throw new ConflictException("This account is deactivated. Activate it first.");
+        if (emails.CanSend)
+        {
+            await QueuePasswordLinkAsync(user);
+            return null;
+        }
+
+        // A reset link on screen would let one administrator into an account that is in use.
+        if (user.PasswordHash is not null)
+            throw new ConflictException("This server sends no email, so the link cannot reach the owner. Turn on Email in the API's settings.");
+        if (!await requests.MaySeeFirstLinkAsync(user))
+            throw new ConflictException("This server sends no email, and you asked for this account yourself. Another administrator must get its link.");
+        var link = await links.CreateAsync(user);
+        await uow.SaveChangesAsync();
+        return link.Url;
+    }
+
+    private async Task QueuePasswordLinkAsync(User user)
+    {
+        var link = await links.CreateAsync(user);
         var body = emails.Render(user.FullName, "Reset your Nexus password",
-            "We received a request to reset your password. The link below works for 30 minutes and only once.\nIf you did not ask for this, ignore this email; your password stays the same.",
-            link, "Set a new password");
-        await emails.QueueAsync(user.Email, user.FullName, user.Id, "Reset your Nexus password", body, sensitive: true);
-        await audit.LogAsync("user.forgot_password", "User", user.Id, user.Email);
+            $"We received a request to reset your password. The link below works for {link.WorksFor} and only once.\nIf you did not ask for this, ignore this email; your password stays the same.",
+            link.Url, "Set a new password");
+        await emails.QueueAsync(user.Email!, user.FullName, user.Id, "Reset your Nexus password", body, sensitive: true);
         await uow.SaveChangesAsync();
     }
 
@@ -135,7 +164,7 @@ public sealed partial class AuthService(
 
         var user = await users.FindByEmailAsync(r.Email.Trim());
         if (user is null || !user.IsActive) throw new BadRequestException(BadLink);
-        var result = await users.ResetPasswordAsync(user, r.Token, r.NewPassword);
+        var result = await links.UseAsync(user, r.Token, r.NewPassword);
         if (!result.Succeeded)
         {
             if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken))) throw new BadRequestException(BadLink);
@@ -144,7 +173,6 @@ public sealed partial class AuthService(
         // A successful reset also lifts a lockout from earlier failed sign-ins.
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
-        await audit.LogAsync("user.reset_password_self", "User", user.Id, user.Email);
         await uow.SaveChangesAsync();
     }
 
@@ -178,6 +206,6 @@ public sealed partial class AuthService(
         // Attendance is for interns with a running internship; their employee id is their user id.
         var statuses = await uow.Applications.GetStatusesForStudentAsync(userId);
         long? employeeId = statuses.Contains(ApplicationStatus.Active) ? userId : null;
-        return new MeDto(u.Id, u.FullName, u.Email!, found.Role, u.Designation, u.Department?.Name, perms.OrderBy(p => p).ToList(), employeeId);
+        return new MeDto(u.Id, u.FullName, u.Email!, found.Role, u.Designation, u.Department?.Name, perms.OrderBy(p => p).ToList(), employeeId, u.Duty?.ToString());
     }
 }
